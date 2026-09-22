@@ -22,6 +22,9 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<OpeningHours> OpeningHours { get; set; } = null!;
 
+    public DbSet<VenueClosure> VenueClosures { get; set; } = null!;
+
+
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -40,5 +43,13 @@ public class ApplicationDbContext : DbContext
             .WithMany(c => c.Bookings)
             .HasForeignKey(b => b.CourtId)
             .OnDelete(DeleteBehavior.NoAction);
+
+        modelBuilder.Entity<VenueClosure>()
+            .HasIndex(c => new
+            {
+                c.VenueId,
+                c.Date
+            })
+            .IsUnique();
     }
 }

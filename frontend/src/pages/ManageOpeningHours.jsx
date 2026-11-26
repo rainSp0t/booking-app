@@ -22,7 +22,15 @@ const daysOfWeek = [
 ];
 
 function formatDate(dateString) {
-    const date = new Date(`${dateString}T00:00:00`);
+    // Extract the YYYY-MM-DD portion of the date.
+    const datePart = String(dateString).slice(0, 10);
+
+    const [year, month, day] = datePart
+        .split("-")
+        .map(Number);
+
+    // Construct a local date to avoid timezone shifts.
+    const date = new Date(year, month - 1, day);
 
     return date.toLocaleDateString("en-NZ", {
         weekday: "long",

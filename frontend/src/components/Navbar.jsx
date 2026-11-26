@@ -20,7 +20,7 @@ export default function Navbar() {
 
             <nav className="sidebar-nav">
                 <NavLink to="/" className={getNavClass}>
-                    Home
+                    Venues
                 </NavLink>
 
                 {isAuthenticated && (

@@ -1,6 +1,7 @@
 ﻿using BookingApp.Data;
 using BookingApp.DTOs.Venue;
 using BookingApp.Models;
+using BookingApp.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
@@ -14,11 +15,15 @@ namespace BookingApp.Controllers;
 public class VenuesController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
+    private readonly IVenueDiscoveryService _venueDiscoveryService;
 
 
-    public VenuesController(ApplicationDbContext context)
+    public VenuesController(
+        ApplicationDbContext context,
+        IVenueDiscoveryService venueDiscoveryService)
     {
         _context = context;
+        _venueDiscoveryService = venueDiscoveryService;
     }
 
 
@@ -74,7 +79,9 @@ public class VenuesController : ControllerBase
                 Name = v.Name,
                 Description = v.Description,
                 Address = v.Address,
-                BookingDurationMinutes = v.BookingDurationMinutes
+                BookingDurationMinutes = v.BookingDurationMinutes,
+                Latitude = v.Latitude,
+                Longitude = v.Longitude
             })
             .ToListAsync();
 
@@ -92,7 +99,9 @@ public class VenuesController : ControllerBase
                 Name = v.Name,
                 Description = v.Description,
                 Address = v.Address,
-                BookingDurationMinutes = v.BookingDurationMinutes
+                BookingDurationMinutes = v.BookingDurationMinutes,
+                Latitude = v.Latitude,
+                Longitude = v.Longitude
             })
             .ToListAsync();
 
@@ -121,6 +130,8 @@ public class VenuesController : ControllerBase
             Address = venue.Address,
             ContactNumber = venue.ContactNumber,
             BookingDurationMinutes = venue.BookingDurationMinutes,
+            Latitude = venue.Latitude,
+            Longitude = venue.Longitude,
 
             Courts = venue.Courts
                 .Select(c => new CourtDto
@@ -143,5 +154,73 @@ public class VenuesController : ControllerBase
         };
 
         return Ok(dto);
+    }
+
+
+    // POST /api/venues/nearby   body: { "latitude": .., "longitude": .. }
+    //
+    // Public, like the other venue browsing endpoints. POST is used so the
+    // player's coordinates travel in the request body rather than the URL,
+    // keeping them out of server and proxy logs. They are not stored.
+    [AllowAnonymous]
+    [HttpPost("nearby")]
+    public async Task<IActionResult> GetNearbyVenues(
+        NearbyVenuesRequestDto dto)
+    {
+        var result = await _venueDiscoveryService.FindNearbyAsync(dto);
+
+        if (!result.Succeeded)
+        {
+            return BadRequest(result.Error!.Message);
+        }
+
+        return Ok(result.Value);
+    }
+
+
+    // PUT /api/venues/5/location   body: { "latitude": .., "longitude": .. }
+    // Owner only (class-level [Authorize(Roles = "VenueOwner")]).
+    [HttpPut("{id}/location")]
+    public async Task<IActionResult> UpdateVenueLocation(
+        int id,
+        UpdateVenueLocationDto dto)
+    {
+        var coordinateError = GeoCoordinates.Validate(
+            dto.Latitude,
+            dto.Longitude);
+
+        if (coordinateError != null)
+        {
+            return BadRequest(coordinateError);
+        }
+
+        var userId = int.Parse(
+            User.FindFirst(ClaimTypes.NameIdentifier)!.Value
+        );
+
+        // Same ownership check as the other owner endpoints.
+        var venue = await _context.Venues
+            .FirstOrDefaultAsync(v =>
+                v.Id == id &&
+                v.OwnerId == userId
+            );
+
+        if (venue == null)
+        {
+            return Unauthorized("You do not own this venue.");
+        }
+
+        // Store at the column's precision (6 decimal places, ~0.1 m).
+        venue.Latitude = Math.Round(dto.Latitude!.Value, 6);
+        venue.Longitude = Math.Round(dto.Longitude!.Value, 6);
+
+        await _context.SaveChangesAsync();
+
+        return Ok(new
+        {
+            venue.Id,
+            venue.Latitude,
+            venue.Longitude
+        });
     }
 }

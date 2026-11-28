@@ -19,6 +19,15 @@ public class Venue
     public DateTime CreatedAt { get; set; }
 
 
+    // Geographic location, set by the venue owner. Null until the owner
+    // provides it; venues without coordinates are simply left out of
+    // "near me" distance searches. Stored as decimal(9,6): 6 decimal
+    // places is accurate to about 0.1 metres.
+    public decimal? Latitude { get; set; }
+
+    public decimal? Longitude { get; set; }
+
+
     // Navigation Properties
 
     public User? Owner { get; set; }

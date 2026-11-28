@@ -11,4 +11,9 @@ public class VenueSummaryDto
     public string Address { get; set; } = string.Empty;
 
     public int BookingDurationMinutes { get; set; }
+
+    // Venue (business) location. Null when the owner hasn't set it.
+    public decimal? Latitude { get; set; }
+
+    public decimal? Longitude { get; set; }
 }

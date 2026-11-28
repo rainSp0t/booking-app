@@ -98,7 +98,7 @@ export default function VenueOwnerDashboard() {
                                         "No description provided."}
                                 </p>
 
-                                <div className="owner-venue-info">
+                                <div className="owner-venue-info owner-venue-info-columns">
                                     <div>
                                         <span>
                                             Booking duration
@@ -109,6 +109,29 @@ export default function VenueOwnerDashboard() {
                                                 venue.bookingDurationMinutes
                                             }{" "}
                                             minutes
+                                        </strong>
+                                    </div>
+
+                                    <div>
+                                        <span>
+                                            Location
+                                        </span>
+
+                                        <strong>
+                                            {venue.latitude !== null &&
+                                            venue.latitude !== undefined
+                                                ? "Set"
+                                                : "Not set"}{" "}
+                                            ·{" "}
+                                            <Link
+                                                to={`/venue-owner/venues/${venue.id}/location`}
+                                                className="owner-venue-inline-link"
+                                            >
+                                                {venue.latitude !== null &&
+                                                venue.latitude !== undefined
+                                                    ? "Edit"
+                                                    : "Add location"}
+                                            </Link>
                                         </strong>
                                     </div>
                                 </div>

@@ -226,6 +226,14 @@ namespace BookingApp.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<decimal?>("Latitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -237,7 +245,14 @@ namespace BookingApp.Migrations
 
                     b.HasIndex("OwnerId");
 
-                    b.ToTable("Venues");
+                    b.HasIndex("Latitude", "Longitude");
+
+                    b.ToTable("Venues", t =>
+                        {
+                            t.HasCheckConstraint("CK_Venues_Latitude", "[Latitude] IS NULL OR ([Latitude] >= -90 AND [Latitude] <= 90)");
+
+                            t.HasCheckConstraint("CK_Venues_Longitude", "[Longitude] IS NULL OR ([Longitude] >= -180 AND [Longitude] <= 180)");
+                        });
                 });
 
             modelBuilder.Entity("BookingApp.Models.VenueClosure", b =>

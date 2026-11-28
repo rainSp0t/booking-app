@@ -31,3 +31,12 @@ export async function getVenueBookings(venueId) {
 
     return response.data;
 }
+
+// Venue owner: cancel one booking at their venue (and its whole session).
+export async function cancelBookingByVenue(bookingId) {
+    const response = await apiClient.patch(
+        `/bookings/${bookingId}/cancel-by-venue`
+    );
+
+    return response.data;
+}

@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getVenueById } from "../services/venueService";
-import { getVenueBookings } from "../services/bookingService";
+import {
+    cancelBookingByVenue,
+    getVenueBookings
+} from "../services/bookingService";
+import { getErrorMessage } from "../services/invitationService";
 
 function formatDate(dateString) {
     return new Date(dateString).toLocaleDateString(
@@ -25,9 +29,13 @@ function formatTime(dateString) {
     );
 }
 
-function BookingCard({ booking }) {
+function BookingCard({ booking, onCancel, isCancelling }) {
     const isCancelled =
         booking.status === "Cancelled";
+
+    // Owners can cancel bookings that haven't started yet.
+    const canCancel =
+        !isCancelled && new Date(booking.startTime) > new Date();
 
     return (
         <article
@@ -97,6 +105,18 @@ function BookingCard({ booking }) {
                     </span>
                 </div>
             </div>
+
+            {canCancel && (
+                <div className="booking-card-actions">
+                    <button
+                        type="button"
+                        onClick={() => onCancel(booking)}
+                        disabled={isCancelling}
+                    >
+                        {isCancelling ? "Cancelling..." : "Cancel Booking"}
+                    </button>
+                </div>
+            )}
         </article>
     );
 }
@@ -136,6 +156,45 @@ export default function ManageVenueBookings() {
 
         loadData();
     }, [id]);
+
+    const [cancellingId, setCancellingId] = useState(null);
+    const [actionError, setActionError] = useState("");
+    const [notice, setNotice] = useState("");
+
+    async function handleCancel(booking) {
+        const players = booking.acceptedCount;
+
+        const confirmed = window.confirm(
+            `Cancel the ${formatTime(booking.startTime)} booking on ` +
+            `${booking.courtName} (${formatDate(booking.startTime)})?\n\n` +
+            `This cancels it for all ${players} ` +
+            `player${players === 1 ? "" : "s"} in the session. ` +
+            "It can't be undone."
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        setActionError("");
+        setNotice("");
+        setCancellingId(booking.id);
+
+        try {
+            await cancelBookingByVenue(booking.id);
+
+            setBookings(await getVenueBookings(id));
+            setNotice("Booking cancelled. It now appears under Cancelled.");
+        } catch (error) {
+            console.error("Failed to cancel booking:", error);
+
+            setActionError(
+                getErrorMessage(error, "Failed to cancel booking.")
+            );
+        } finally {
+            setCancellingId(null);
+        }
+    }
 
     const now = new Date();
 
@@ -196,9 +255,21 @@ export default function ManageVenueBookings() {
             <header className="management-page-header">
                 <h1>Manage Bookings</h1>
                 <p>
-                    View bookings made at {venue.name}.
+                    View and manage bookings made at {venue.name}.
                 </p>
             </header>
+
+            {notice && (
+                <p className="session-notice" role="status">
+                    {notice}
+                </p>
+            )}
+
+            {actionError && (
+                <p className="form-error court-error" role="alert">
+                    {actionError}
+                </p>
+            )}
 
             <div className="booking-filters">
                 <button
@@ -289,6 +360,10 @@ export default function ManageVenueBookings() {
                                 <BookingCard
                                     key={booking.id}
                                     booking={booking}
+                                    onCancel={handleCancel}
+                                    isCancelling={
+                                        cancellingId === booking.id
+                                    }
                                 />
                             )
                         )}

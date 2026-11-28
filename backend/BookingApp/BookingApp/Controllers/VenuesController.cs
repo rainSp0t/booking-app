@@ -27,9 +27,24 @@ public class VenuesController : ControllerBase
     }
 
 
+    // Slot lengths the booking rules support (bookings must start on the
+    // hour, or on the hour/half hour for 30-minute slots).
+    private static readonly int[] AllowedBookingDurations = { 30, 60 };
+
+    private static bool IsAllowedBookingDuration(int minutes) =>
+        AllowedBookingDurations.Contains(minutes);
+
+
     [HttpPost]
     public async Task<IActionResult> CreateVenue(CreateVenueDto dto)
     {
+        // Bug fix: an unsupported slot length (e.g. 0) used to be saved
+        // and later crashed the availability calculation.
+        if (!IsAllowedBookingDuration(dto.BookingDurationMinutes))
+        {
+            return BadRequest("Booking duration must be 30 or 60 minutes.");
+        }
+
         var venue = new Venue
         {
             OwnerId = int.Parse(
@@ -133,12 +148,16 @@ public class VenuesController : ControllerBase
             Latitude = venue.Latitude,
             Longitude = venue.Longitude,
 
+            // Inactive courts are included (owners need to see them);
+            // the player pages only show courts with isActive = true.
             Courts = venue.Courts
+                .OrderBy(c => c.Id)
                 .Select(c => new CourtDto
                 {
                     Id = c.Id,
                     Name = c.Name,
-                    Description = c.Description
+                    Description = c.Description,
+                    IsActive = c.IsActive
                 })
                 .ToList(),
 
@@ -178,9 +197,87 @@ public class VenuesController : ControllerBase
     }
 
 
-    // Longest venue name / address accepted when editing.
+    // Longest values accepted when editing.
     private const int MaxNameLength = 100;
     private const int MaxAddressLength = 200;
+    private const int MaxDescriptionLength = 1000;
+    private const int MaxContactNumberLength = 30;
+
+
+    // PUT /api/venues/5/details
+    // body: { "name", "description", "contactNumber", "bookingDurationMinutes" }
+    // Owner only. Changing the booking duration only affects new
+    // bookings: existing bookings keep their times, and availability
+    // already treats any overlapping booking as taken.
+    [HttpPut("{id}/details")]
+    public async Task<IActionResult> UpdateVenueDetails(
+        int id,
+        UpdateVenueDetailsDto dto)
+    {
+        var name = dto.Name?.Trim();
+        var description = dto.Description?.Trim() ?? string.Empty;
+        var contactNumber = dto.ContactNumber?.Trim() ?? string.Empty;
+
+        if (string.IsNullOrEmpty(name))
+        {
+            return BadRequest("Venue name cannot be empty.");
+        }
+
+        if (name.Length > MaxNameLength)
+        {
+            return BadRequest(
+                $"Venue name can be at most {MaxNameLength} characters.");
+        }
+
+        if (description.Length > MaxDescriptionLength)
+        {
+            return BadRequest(
+                $"Description can be at most {MaxDescriptionLength} characters.");
+        }
+
+        if (contactNumber.Length > MaxContactNumberLength)
+        {
+            return BadRequest(
+                $"Contact number can be at most {MaxContactNumberLength} characters.");
+        }
+
+        if (!IsAllowedBookingDuration(dto.BookingDurationMinutes))
+        {
+            return BadRequest("Booking duration must be 30 or 60 minutes.");
+        }
+
+        var userId = int.Parse(
+            User.FindFirst(ClaimTypes.NameIdentifier)!.Value
+        );
+
+        var venue = await _context.Venues
+            .FirstOrDefaultAsync(v =>
+                v.Id == id &&
+                v.OwnerId == userId
+            );
+
+        if (venue == null)
+        {
+            return Unauthorized("You do not own this venue.");
+        }
+
+        venue.Name = name;
+        venue.Description = description;
+        venue.ContactNumber = contactNumber;
+        venue.BookingDurationMinutes = dto.BookingDurationMinutes;
+
+        await _context.SaveChangesAsync();
+
+        return Ok(new
+        {
+            venue.Id,
+            venue.Name,
+            venue.Description,
+            venue.Address,
+            venue.ContactNumber,
+            venue.BookingDurationMinutes
+        });
+    }
 
 
     // PUT /api/venues/5/location

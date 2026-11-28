@@ -263,7 +263,13 @@ export default function VenueOwnerDashboard() {
                                 </div>
                             </div>
 
-                            <div className="owner-venue-actions">
+                            <div className="owner-venue-actions four-actions">
+                                <Link
+                                    to={`/venue-owner/venues/${venue.id}/edit`}
+                                >
+                                    Edit Details
+                                </Link>
+
                                 <Link
                                     to={`/venue-owner/venues/${venue.id}/courts`}
                                 >

@@ -41,6 +41,12 @@ public class BookingsController : ControllerBase
             return NotFound("Court not found.");
         }
 
+        // Owners can take a court out of use (e.g. for repairs).
+        if (!court.IsActive)
+        {
+            return BadRequest("This court is currently unavailable for booking.");
+        }
+
 
         if (dto.StartTime <= DateTime.Now)
         {
@@ -71,6 +77,20 @@ public class BookingsController : ControllerBase
             return BadRequest("Booking cannot span multiple days.");
         }
 
+        // Bug fix: one-off venue closures were only hidden in the
+        // frontend, so a direct API request could still book a closed day.
+        var bookingDate = dto.StartTime.Date;
+
+        var venueIsClosed = await _context.VenueClosures.AnyAsync(c =>
+            c.VenueId == court.VenueId &&
+            c.Date == bookingDate
+        );
+
+        if (venueIsClosed)
+        {
+            return BadRequest("The venue is closed on this date.");
+        }
+
 
         if (dto.StartTime.TimeOfDay < openingHours.OpenTime ||
             dto.EndTime > dto.StartTime.Date.Add(openingHours.CloseTime))
@@ -99,9 +119,13 @@ public class BookingsController : ControllerBase
             return BadRequest("30-minute bookings must start on the hour or half hour.");
         }
 
+        // Bug fix: cancelled bookings no longer block the slot, so a
+        // cancelled time can be booked again (this matches the
+        // availability endpoint, which already ignored cancelled ones).
         var conflictingBooking = _context.Bookings.Any(
             b =>
                 b.CourtId == dto.CourtId &&
+                b.Status != "Cancelled" &&
                 dto.StartTime < b.EndTime &&
                 dto.EndTime > b.StartTime
         );
@@ -208,7 +232,11 @@ public class BookingsController : ControllerBase
             return BadRequest("Booking is already cancelled.");
         }
 
-        if (booking.StartTime <= DateTime.UtcNow)
+        // Bug fix: booking times are stored in local time (CreateBooking
+        // compares them with DateTime.Now), so compare with local time
+        // here too. Using UtcNow let players cancel bookings that had
+        // already started, by up to the UTC offset (13 hours in NZ).
+        if (booking.StartTime <= DateTime.Now)
         {
             return BadRequest(
                 "Cannot cancel a booking that has already started."
@@ -282,6 +310,70 @@ public class BookingsController : ControllerBase
             .ToListAsync();
 
         return Ok(bookings);
+    }
+
+
+    // PATCH /api/bookings/5/cancel-by-venue
+    // Lets a venue owner cancel one booking at their venue (e.g. a court
+    // needs repairs), without closing the whole venue for the day.
+    // Everyone in the booking's session is cancelled too.
+    [HttpPatch("{bookingId}/cancel-by-venue")]
+    [Authorize(Roles = "VenueOwner")]
+    public async Task<IActionResult> CancelBookingByVenue(int bookingId)
+    {
+        var userId = int.Parse(
+            User.FindFirst(ClaimTypes.NameIdentifier)!.Value
+        );
+
+        var booking = await _context.Bookings
+            .Include(b => b.Court)
+                .ThenInclude(c => c!.Venue)
+            .FirstOrDefaultAsync(b => b.Id == bookingId);
+
+        if (booking == null)
+        {
+            return NotFound("Booking not found.");
+        }
+
+        // Same ownership rule as the other owner endpoints: only the
+        // owner of the venue this booking is at.
+        if (booking.Court?.Venue?.OwnerId != userId)
+        {
+            return Unauthorized("You do not own this venue.");
+        }
+
+        if (booking.Status == "Cancelled")
+        {
+            return BadRequest("Booking is already cancelled.");
+        }
+
+        if (booking.StartTime <= DateTime.Now)
+        {
+            return BadRequest(
+                "Cannot cancel a booking that has already started."
+            );
+        }
+
+        booking.Status = "Cancelled";
+
+        await _bookingSessionService.CancelParticipantsAsync(
+            new[] { booking.Id });
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(
+                "This booking was changed at the same time. Please try again."
+            );
+        }
+
+        return Ok(new
+        {
+            Message = "Booking cancelled."
+        });
     }
 
 }

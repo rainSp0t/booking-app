@@ -3135,3 +3135,130 @@ p {
 
     border: 0;
 }
+
+/* ==========================================================
+   Owner venue management: edit details, courts, cancellations
+   ========================================================== */
+
+/* My Venues card: four actions in a 2 x 2 grid */
+.owner-venue-actions.four-actions {
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.owner-venue-actions.four-actions a + a {
+    border-left: none;
+}
+
+.owner-venue-actions.four-actions a:nth-child(even) {
+    border-left: 1px solid var(--border);
+}
+
+.owner-venue-actions.four-actions a:nth-child(n + 3) {
+    border-top: 1px solid var(--border);
+}
+
+/* Edit Venue: read-only address */
+.form-field-label {
+    color: var(--text-h);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.form-readonly-value {
+    margin: 0;
+    padding: 10px 12px;
+
+    border: 1px solid var(--border);
+    border-radius: 8px;
+
+    background: #f9fafb;
+    color: var(--text);
+}
+
+.form-help a {
+    color: var(--accent);
+    text-decoration: underline;
+}
+
+/* Manage Courts */
+.owner-court-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.owner-court-card-inactive {
+    background: #f9fafb;
+}
+
+.owner-court-card-inactive h3 {
+    color: #6b7280;
+}
+
+.owner-court-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.court-status {
+    flex-shrink: 0;
+
+    padding: 3px 9px;
+
+    border-radius: 999px;
+
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.court-status.active {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.court-status.inactive {
+    background: #e5e7eb;
+    color: #4b5563;
+}
+
+.court-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.court-actions .secondary-button,
+.court-actions .primary-button {
+    padding: 7px 12px;
+    font-size: 14px;
+}
+
+/* Clear hover feedback that keeps the text readable. */
+.court-actions .secondary-button:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+    color: var(--accent);
+}
+
+.court-actions .secondary-button:disabled {
+    color: #9ca3af;
+    cursor: not-allowed;
+}
+
+.court-actions .link-button {
+    margin-left: auto;
+}
+
+.court-edit-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.court-error {
+    margin-bottom: 16px;
+}

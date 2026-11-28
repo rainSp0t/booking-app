@@ -10,6 +10,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import VenueDetails from "./pages/VenueDetails";
 import VenueOwnerDashboard from "./pages/VenueOwnerDashboard";
 import CreateVenue from "./pages/CreateVenue";
+import EditVenue from "./pages/EditVenue";
 import ManageVenueCourts from "./pages/ManageVenueCourts";
 import ManageOpeningHours from "./pages/ManageOpeningHours";
 import ManageVenueBookings from "./pages/ManageVenueBookings";
@@ -79,6 +80,11 @@ function App() {
 
                         {/* Only owners of the specific venue */}
                         <Route element={<OwnedVenueRoute />}>
+                            <Route
+                                path="/venue-owner/venues/:id/edit"
+                                element={<EditVenue />}
+                            />
+
                             <Route
                                 path="/venue-owner/venues/:id/courts"
                                 element={<ManageVenueCourts />}

@@ -82,8 +82,53 @@ export async function createVenue(venueData) {
     return response.data;
 }
 
+// Owner only: edit name, description, contact number and slot length.
+export async function updateVenueDetails(venueId, details) {
+    const response = await apiClient.put(
+        `/venues/${venueId}/details`,
+        details
+    );
+
+    return response.data;
+}
+
 export async function createCourt(courtData) {
     const response = await apiClient.post("/courts", courtData);
+
+    return response.data;
+}
+
+// Owner only: rename a court or change its description.
+export async function updateCourt(courtId, name, description) {
+    const response = await apiClient.put(`/courts/${courtId}`, {
+        name,
+        description
+    });
+
+    return response.data;
+}
+
+/*
+ * Owner only: activate or deactivate a court. Deactivating a court with
+ * upcoming bookings fails with 409 (and affectedBookingCount) unless
+ * cancelAffectedBookings is true.
+ */
+export async function updateCourtStatus(
+    courtId,
+    isActive,
+    cancelAffectedBookings = false
+) {
+    const response = await apiClient.patch(`/courts/${courtId}/status`, {
+        isActive,
+        cancelAffectedBookings
+    });
+
+    return response.data;
+}
+
+// Owner only: delete a court that has never been booked.
+export async function deleteCourt(courtId) {
+    const response = await apiClient.delete(`/courts/${courtId}`);
 
     return response.data;
 }

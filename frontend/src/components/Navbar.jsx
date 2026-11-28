@@ -6,7 +6,11 @@ import {
     INVITATIONS_CHANGED_EVENT
 } from "../services/invitationService";
 
-export default function Navbar() {
+/*
+ * isOpen:     on small screens, whether the slide-out menu is showing.
+ * onNavigate: called when a link is used, so the mobile menu can close.
+ */
+export default function Navbar({ isOpen = false, onNavigate }) {
     const { isAuthenticated, role, logout } = useAuth();
     const location = useLocation();
 
@@ -55,15 +59,19 @@ export default function Navbar() {
     }
 
     return (
-        <aside className="sidebar">
+        <aside
+            id="app-sidebar"
+            className={`sidebar ${isOpen ? "open" : ""}`}
+            aria-label="Main navigation"
+        >
             <div className="sidebar-brand">
-                <NavLink to="/">
+                <NavLink to="/" onClick={onNavigate}>
                     Booking App
                 </NavLink>
             </div>
 
             <nav className="sidebar-nav">
-                <NavLink to="/" className={getNavClass}>
+                <NavLink to="/" className={getNavClass} onClick={onNavigate}>
                     Venues
                 </NavLink>
 
@@ -71,6 +79,7 @@ export default function Navbar() {
                     <NavLink
                         to="/my-bookings"
                         className={getNavClass}
+                        onClick={onNavigate}
                     >
                         My Bookings
                     </NavLink>
@@ -80,6 +89,7 @@ export default function Navbar() {
                     <NavLink
                         to="/invitations"
                         className={getNavClass}
+                        onClick={onNavigate}
                     >
                         Invitations
 
@@ -103,6 +113,7 @@ export default function Navbar() {
                         <NavLink
                             to="/venue-owner"
                             className={getNavClass}
+                            onClick={onNavigate}
                         >
                             My Venues
                         </NavLink>
@@ -116,6 +127,7 @@ export default function Navbar() {
                         <NavLink
                             to="/login"
                             className={getNavClass}
+                            onClick={onNavigate}
                         >
                             Login
                         </NavLink>
@@ -123,12 +135,19 @@ export default function Navbar() {
                         <NavLink
                             to="/register"
                             className={getNavClass}
+                            onClick={onNavigate}
                         >
                             Register
                         </NavLink>
                     </>
                 ) : (
-                    <button type="button" onClick={logout}>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            onNavigate?.();
+                            logout();
+                        }}
+                    >
                         Logout
                     </button>
                 )}

@@ -220,16 +220,174 @@ p {
     margin: 0 0 12px;
 }
 
-/* Mobile */
+/* Mobile top bar: hidden on wide screens */
+
+.mobile-topbar {
+    display: none;
+}
+
+.sidebar-backdrop {
+    display: none;
+}
+
+/* Tablets: keep the sidebar, but give the content more room */
+
+@media (max-width: 1024px) {
+    .main-content {
+        padding: 32px;
+    }
+}
+
+/*
+ * Phones and small tablets: the sidebar becomes a slide-out menu opened
+ * from a slim top bar, so the page can use the full screen width.
+ */
 
 @media (max-width: 768px) {
+    .app-layout {
+        display: block;
+    }
+
+    .mobile-topbar {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+
+        height: 56px;
+        padding: 0 8px 0 16px;
+
+        background: var(--sidebar-bg);
+        box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .mobile-brand {
+        color: var(--sidebar-text-active);
+        font-size: 19px;
+        font-weight: 700;
+    }
+
+    .mobile-menu-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+
+        width: 44px;
+        height: 44px;
+
+        border: none;
+        border-radius: 8px;
+
+        background: transparent;
+        color: var(--sidebar-text-active);
+    }
+
+    .mobile-menu-button:hover,
+    .mobile-menu-button:focus-visible {
+        background: var(--sidebar-hover);
+    }
+
+    .hamburger {
+        position: relative;
+
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+
+        width: 20px;
+        height: 14px;
+    }
+
+    .hamburger span {
+        display: block;
+
+        height: 2px;
+
+        border-radius: 2px;
+        background: currentColor;
+
+        transition:
+            transform 0.2s,
+            opacity 0.2s;
+    }
+
+    /* Turn the three lines into an "X" while the menu is open. */
+    .mobile-menu-button.open .hamburger span:nth-child(1) {
+        transform: translateY(6px) rotate(45deg);
+    }
+
+    .mobile-menu-button.open .hamburger span:nth-child(2) {
+        opacity: 0;
+    }
+
+    .mobile-menu-button.open .hamburger span:nth-child(3) {
+        transform: translateY(-6px) rotate(-45deg);
+    }
+
     .sidebar {
-        width: 210px;
+        z-index: 50;
+
+        width: min(280px, 85vw);
+        min-height: 0;
+        height: 100dvh;
+
+        overflow-y: auto;
+
+        transform: translateX(-100%);
+        transition: transform 0.25s ease;
+
+        visibility: hidden;
+    }
+
+    .sidebar.open {
+        transform: translateX(0);
+        visibility: visible;
+
+        box-shadow: 8px 0 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .sidebar-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+
+        display: block;
+
+        background: rgba(17, 24, 39, 0.55);
     }
 
     .main-content {
-        margin-left: 210px;
-        padding: 24px;
+        margin-left: 0;
+        min-height: calc(100vh - 56px);
+        padding: 20px 16px 40px;
+    }
+
+    h1 {
+        margin-bottom: 16px;
+        font-size: 26px;
+    }
+
+    h2 {
+        font-size: 21px;
+    }
+
+    .page-header {
+        margin-bottom: 24px;
+    }
+}
+
+/* Stop the page behind the open mobile menu from scrolling. */
+body.menu-scroll-lock {
+    overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sidebar,
+    .hamburger span {
+        transition: none;
     }
 }
 
@@ -914,10 +1072,6 @@ p {
 
 
 @media (max-width: 900px) {
-    .main-content {
-        padding: 28px;
-    }
-
     .court-list {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -932,15 +1086,6 @@ p {
 }
 
 @media (max-width: 700px) {
-    .sidebar {
-        width: 200px;
-    }
-
-    .main-content {
-        margin-left: 200px;
-        padding: 20px;
-    }
-
     .venue-details-header,
     .venue-section {
         padding: 20px;
@@ -3261,4 +3406,217 @@ p {
 
 .court-error {
     margin-bottom: 16px;
+}
+
+/* ==========================================================
+   Responsive refinements and UI polish
+   (uses the existing colour tokens and components only)
+   ========================================================== */
+
+/* Keyboard focus: one consistent ring in the accent colour, instead of
+   each browser's default. Only shown for keyboard use (:focus-visible). */
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* A lighter purple reads better on the dark sidebar and top bar. */
+.sidebar :focus-visible,
+.mobile-topbar :focus-visible {
+    outline-color: #c4b5fd;
+}
+
+/* The booking legend's "Selected" item was missing its colour dot. */
+.legend-indicator.selected {
+    background: var(--accent);
+}
+
+/* Booking date strip: smooth sideways scrolling that snaps to each day. */
+.booking-date-options {
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+}
+
+.booking-date-option {
+    scroll-snap-align: start;
+}
+
+/* ---------- Tablets ---------- */
+
+@media (max-width: 1024px) {
+    .management-card-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* ---------- Phones and small tablets ---------- */
+
+@media (max-width: 768px) {
+    /* 16px text in form fields stops phones (notably iPhone Safari) from
+       zooming the whole page in when a field is tapped. */
+    input,
+    select,
+    textarea {
+        font-size: 16px;
+    }
+
+    /* Less padding inside boxes, so content gets more of the screen. */
+    .venue-details-header,
+    .venue-section,
+    .management-section,
+    .venue-form,
+    .auth-card {
+        padding: 20px;
+        border-radius: 14px;
+    }
+
+    .session-card,
+    .booking-card {
+        padding: 18px;
+    }
+
+    .venue-card-content {
+        padding: 20px;
+    }
+
+    .venue-details-header {
+        margin-bottom: 20px;
+    }
+
+    .venue-details-header h1 {
+        font-size: 28px;
+    }
+
+    .venue-details-description {
+        font-size: 16px;
+    }
+
+    .venue-section {
+        margin-bottom: 20px;
+    }
+
+    .management-page-header,
+    .form-header {
+        margin-bottom: 20px;
+    }
+
+    .management-card-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .back-button {
+        margin-bottom: 16px;
+    }
+
+    /* Booking grid: narrower columns so more courts fit on screen. */
+    .availability-table {
+        --time-column-width: 76px;
+        --court-column-width: 92px;
+
+        padding: 4px;
+        border-radius: 12px;
+    }
+
+    .availability-corner,
+    .availability-court-header,
+    .availability-time-label {
+        min-height: 48px;
+        padding: 8px;
+        font-size: 14px;
+    }
+
+    .availability-cell {
+        min-height: 48px;
+        padding: 6px;
+        font-size: 14px;
+    }
+
+    /* Keep "10:00 AM" on one line in the narrower time column. */
+    .availability-time-label {
+        padding: 8px 4px;
+        font-size: 13px;
+        white-space: nowrap;
+    }
+
+    .booking-date-options {
+        grid-template-columns: repeat(5, minmax(64px, 1fr));
+        padding-bottom: 6px;
+    }
+
+    .booking-date-option {
+        min-height: 74px;
+    }
+}
+
+/* ---------- Phones ---------- */
+
+@media (max-width: 650px) {
+    /* Card footers with a link plus buttons (My Bookings, Invitations):
+       the link gets its own row instead of being squeezed. */
+    .invitation-actions {
+        flex-wrap: wrap;
+    }
+
+    .invitation-actions a {
+        flex-basis: 100%;
+        margin-right: 0;
+        margin-bottom: 4px;
+    }
+
+    .invitation-actions button {
+        flex: 1;
+    }
+
+    /* Session page: name and email on one line, status and action on
+       the next, rather than all squashed side by side. */
+    .participant-list li {
+        flex-wrap: wrap;
+        row-gap: 8px;
+    }
+
+    .participant-list li > div {
+        flex-basis: 100%;
+    }
+
+    .participant-list .link-button {
+        margin-left: auto;
+    }
+
+    .session-card-header h2 {
+        font-size: 18px;
+    }
+
+    /* Opening hours and closures: keep each row's buttons small and on
+       the same row as the day, rather than full-width underneath. */
+    .opening-hours-management-row {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 16px;
+    }
+
+    .opening-hours-management-day {
+        min-width: 0;
+    }
+
+    .management-row-actions {
+        width: auto;
+        flex-shrink: 0;
+    }
+
+    .management-row-actions button {
+        flex: none;
+    }
+}
+
+/* Very narrow phones: stack the row again so nothing gets squeezed. */
+@media (max-width: 340px) {
+    .opening-hours-management-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .management-row-actions button {
+        flex: 1;
+    }
 }

@@ -425,8 +425,10 @@ export default function BookingCalendar({
                             <div
                                 className="availability-table"
                                 style={{
+                                    // Column widths come from CSS variables so
+                                    // they can shrink on phones (see index.css).
                                     gridTemplateColumns:
-                                        `120px repeat(${activeCourts.length}, minmax(110px, 1fr))`
+                                        `var(--time-column-width, 120px) repeat(${activeCourts.length}, minmax(var(--court-column-width, 110px), 1fr))`
                                 }}
                             >
                                 <div className="availability-corner">

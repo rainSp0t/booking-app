@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
+import { NavLink } from "react-router-dom";
 import {
     getMyBookings,
     cancelBooking
 } from "../services/bookingService";
+import {
+    getErrorMessage,
+    leaveBooking
+} from "../services/invitationService";
 
 function formatDate(dateString) {
     return new Date(dateString).toLocaleDateString(undefined, {
@@ -23,10 +28,13 @@ function formatTime(dateString) {
 function BookingCard({
     booking,
     onCancel,
-    cancellingId,
-    canCancel
+    onLeave,
+    busyId,
+    isUpcoming
 }) {
     const isCancelled = booking.status === "Cancelled";
+    const isBusy = busyId === booking.id;
+    const canChange = isUpcoming && booking.status === "Confirmed";
 
     return (
         <article
@@ -37,21 +45,36 @@ function BookingCard({
             <div className="booking-card-header">
                 <div>
                     <h3>{booking.venueName}</h3>
-                    <p>{booking.courtName}</p>
+                    <p>
+                        {booking.courtName} ·{" "}
+                        {booking.isHost
+                            ? "Hosted by you"
+                            : `Hosted by ${booking.hostName}`}
+                    </p>
                 </div>
 
-                <span
-                    className={`booking-status ${
-                        isCancelled
-                            ? "cancelled"
-                            : "confirmed"
-                    }`}
-                >
-                    {booking.status}
-                </span>
+                <div className="booking-card-badges">
+                    <span
+                        className={`role-badge ${
+                            booking.isHost ? "host" : "guest"
+                        }`}
+                    >
+                        {booking.isHost ? "Host" : "Guest"}
+                    </span>
+
+                    <span
+                        className={`booking-status ${
+                            isCancelled
+                                ? "cancelled"
+                                : "confirmed"
+                        }`}
+                    >
+                        {booking.status}
+                    </span>
+                </div>
             </div>
 
-            <div className="booking-card-details">
+            <div className="booking-card-details three-columns">
                 <div>
                     <span className="booking-detail-label">
                         Date
@@ -73,21 +96,45 @@ function BookingCard({
                         {formatTime(booking.endTime)}
                     </span>
                 </div>
+
+                <div>
+                    <span className="booking-detail-label">
+                        Players
+                    </span>
+
+                    <span>
+                        {booking.acceptedCount} / {booking.maxPlayers}
+                    </span>
+                </div>
             </div>
 
-            {canCancel && (
-                <div className="booking-card-actions">
+            <div className="booking-card-actions invitation-actions">
+                <NavLink to={`/bookings/${booking.id}`}>
+                    {booking.isHost && canChange
+                        ? "View & invite players"
+                        : "View session"}
+                </NavLink>
+
+                {canChange && booking.isHost && (
                     <button
                         type="button"
-                        onClick={() => onCancel(booking.id)}
-                        disabled={cancellingId === booking.id}
+                        onClick={() => onCancel(booking)}
+                        disabled={isBusy}
                     >
-                        {cancellingId === booking.id
-                            ? "Cancelling..."
-                            : "Cancel Booking"}
+                        {isBusy ? "Cancelling..." : "Cancel Booking"}
                     </button>
-                </div>
-            )}
+                )}
+
+                {canChange && !booking.isHost && (
+                    <button
+                        type="button"
+                        onClick={() => onLeave(booking)}
+                        disabled={isBusy}
+                    >
+                        {isBusy ? "Leaving..." : "Leave session"}
+                    </button>
+                )}
+            </div>
         </article>
     );
 }
@@ -95,7 +142,7 @@ function BookingCard({
 export default function MyBookings() {
     const [bookings, setBookings] = useState([]);
     const [error, setError] = useState("");
-    const [cancellingId, setCancellingId] = useState(null);
+    const [busyId, setBusyId] = useState(null);
     const [filter, setFilter] = useState("upcoming");
 
     useEffect(() => {
@@ -117,30 +164,65 @@ export default function MyBookings() {
         loadBookings();
     }, []);
 
-    async function handleCancel(bookingId) {
+    /*
+     * Runs a change to one booking, then reloads the list.
+     */
+    async function runBookingAction(booking, action, fallbackError) {
         setError("");
-        setCancellingId(bookingId);
+        setBusyId(booking.id);
 
         try {
-            await cancelBooking(bookingId);
+            await action();
 
             const updatedBookings =
                 await getMyBookings();
 
             setBookings(updatedBookings);
         } catch (error) {
-            console.error(
-                "Failed to cancel booking:",
-                error
-            );
+            console.error(fallbackError, error);
 
-            setError(
-                error.response?.data ||
-                "Failed to cancel booking."
-            );
+            setError(getErrorMessage(error, fallbackError));
         } finally {
-            setCancellingId(null);
+            setBusyId(null);
         }
+    }
+
+    function handleCancel(booking) {
+        // Cancelling affects everyone in the session, so warn the host.
+        const otherPlayers = booking.acceptedCount - 1;
+
+        if (
+            otherPlayers > 0 &&
+            !window.confirm(
+                `Cancel this booking? The ${otherPlayers} other ` +
+                `player${otherPlayers === 1 ? "" : "s"} in this ` +
+                "session will lose their place too."
+            )
+        ) {
+            return;
+        }
+
+        runBookingAction(
+            booking,
+            () => cancelBooking(booking.id),
+            "Failed to cancel booking."
+        );
+    }
+
+    function handleLeave(booking) {
+        if (
+            !window.confirm(
+                "Leave this session? Your slot will be given up."
+            )
+        ) {
+            return;
+        }
+
+        runBookingAction(
+            booking,
+            () => leaveBooking(booking.id),
+            "Failed to leave the session."
+        );
     }
 
     const now = new Date();
@@ -184,11 +266,9 @@ export default function MyBookings() {
                         key={booking.id}
                         booking={booking}
                         onCancel={handleCancel}
-                        cancellingId={cancellingId}
-                        canCancel={
-                            filter === "upcoming" &&
-                            booking.status === "Confirmed"
-                        }
+                        onLeave={handleLeave}
+                        busyId={busyId}
+                        isUpcoming={filter === "upcoming"}
                     />
                 ))}
             </div>
@@ -209,7 +289,8 @@ export default function MyBookings() {
             <header className="page-header">
                 <h1>My Bookings</h1>
                 <p>
-                    View and manage your court bookings.
+                    View and manage your court bookings and the
+                    sessions you&apos;ve joined.
                 </p>
             </header>
 

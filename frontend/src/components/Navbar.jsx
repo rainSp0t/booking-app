@@ -1,8 +1,52 @@
-import { NavLink } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import {
+    getMyInvitations,
+    INVITATIONS_CHANGED_EVENT
+} from "../services/invitationService";
 
 export default function Navbar() {
     const { isAuthenticated, role, logout } = useAuth();
+    const location = useLocation();
+
+    const [invitationCount, setInvitationCount] = useState(0);
+
+    /*
+     * Refresh the pending-invitation badge whenever the page changes,
+     * or when a page reports that invitations changed (accept/decline).
+     * There is no live push from the server, so this is a simple
+     * "check when something happens" approach.
+     */
+    useEffect(() => {
+        if (!isAuthenticated) {
+            return undefined;
+        }
+
+        let isCurrent = true;
+
+        async function loadCount() {
+            try {
+                const invitations = await getMyInvitations();
+
+                if (isCurrent) {
+                    setInvitationCount(invitations.length);
+                }
+            } catch (error) {
+                // The badge is optional: never break the sidebar over it.
+                console.error("Failed to load invitation count:", error);
+            }
+        }
+
+        loadCount();
+
+        window.addEventListener(INVITATIONS_CHANGED_EVENT, loadCount);
+
+        return () => {
+            isCurrent = false;
+            window.removeEventListener(INVITATIONS_CHANGED_EVENT, loadCount);
+        };
+    }, [isAuthenticated, location.pathname]);
 
     function getNavClass({ isActive }) {
         return isActive
@@ -29,6 +73,24 @@ export default function Navbar() {
                         className={getNavClass}
                     >
                         My Bookings
+                    </NavLink>
+                )}
+
+                {isAuthenticated && (
+                    <NavLink
+                        to="/invitations"
+                        className={getNavClass}
+                    >
+                        Invitations
+
+                        {invitationCount > 0 && (
+                            <span
+                                className="sidebar-badge"
+                                aria-label={`${invitationCount} pending`}
+                            >
+                                {invitationCount}
+                            </span>
+                        )}
                     </NavLink>
                 )}
 

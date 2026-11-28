@@ -1,6 +1,7 @@
 ﻿using BookingApp.Data;
 using BookingApp.DTOs.Booking;
 using BookingApp.Models;
+using BookingApp.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -14,10 +15,14 @@ namespace BookingApp.Controllers;
 public class BookingsController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
+    private readonly IBookingSessionService _bookingSessionService;
 
-    public BookingsController(ApplicationDbContext context)
+    public BookingsController(
+        ApplicationDbContext context,
+        IBookingSessionService bookingSessionService)
     {
         _context = context;
+        _bookingSessionService = bookingSessionService;
     }
 
     [HttpPost]
@@ -116,6 +121,10 @@ public class BookingsController : ControllerBase
             CreatedAt = DateTime.UtcNow
         };
 
+        // Sets the player capacity and adds the creator as the host,
+        // occupying the first slot. Saved together with the booking.
+        _bookingSessionService.InitialiseSession(booking);
+
         _context.Bookings.Add(booking);
 
         await _context.SaveChangesAsync();
@@ -128,6 +137,7 @@ public class BookingsController : ControllerBase
             booking.StartTime,
             booking.EndTime,
             booking.Status,
+            booking.MaxPlayers,
             booking.CreatedAt
         });
     }
@@ -140,22 +150,35 @@ public class BookingsController : ControllerBase
             User.FindFirst(ClaimTypes.NameIdentifier)!.Value
         );
 
-        var bookings = await _context.Bookings
-            .Include(b => b.Court)
-                .ThenInclude(c => c.Venue)
-            .Where(b => b.UserId == userId)
+        // Bookings I created, plus sessions I joined as a guest.
+        // Guests whose session was cancelled (participant status
+        // Cancelled) still see it, marked as cancelled. Pending
+        // invitations are not bookings yet: they appear on the
+        // Invitations page instead.
+        var result = await _context.Bookings
+            .Where(b =>
+                b.UserId == userId ||
+                b.Participants.Any(p =>
+                    p.UserId == userId &&
+                    (p.Status == BookingParticipantStatus.Accepted ||
+                     p.Status == BookingParticipantStatus.Cancelled))
+            )
             .OrderBy(b => b.StartTime)
+            .Select(b => new BookingSummaryDto
+            {
+                Id = b.Id,
+                VenueName = b.Court!.Venue!.Name,
+                CourtName = b.Court.Name,
+                StartTime = b.StartTime,
+                EndTime = b.EndTime,
+                Status = b.Status,
+                IsHost = b.UserId == userId,
+                HostName = b.User!.FirstName + " " + b.User.LastName,
+                AcceptedCount = b.Participants.Count(p =>
+                    p.Status == BookingParticipantStatus.Accepted),
+                MaxPlayers = b.MaxPlayers
+            })
             .ToListAsync();
-
-        var result = bookings.Select(b => new BookingSummaryDto
-        {
-            Id = b.Id,
-            VenueName = b.Court.Venue.Name,
-            CourtName = b.Court.Name,
-            StartTime = b.StartTime,
-            EndTime = b.EndTime,
-            Status = b.Status
-        });
 
         return Ok(result);
     }
@@ -193,7 +216,24 @@ public class BookingsController : ControllerBase
         }
 
         booking.Status = "Cancelled";
-        await _context.SaveChangesAsync();
+
+        // Everyone invited to or joined in the session is cancelled too.
+        // Saved in the same SaveChanges, so both happen or neither does.
+        await _bookingSessionService.CancelParticipantsAsync(
+            new[] { booking.Id });
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Someone accepted, left or was invited at the same moment,
+            // so the booking's RowVersion changed. Nothing was saved.
+            return Conflict(
+                "This booking was changed at the same time. Please try again."
+            );
+        }
 
         return Ok(new
         {
@@ -223,17 +263,21 @@ public class BookingsController : ControllerBase
         }
 
         var bookings = await _context.Bookings
-            .Include(b => b.Court)
-            .Where(b => b.Court.VenueId == venueId)
+            .Where(b => b.Court!.VenueId == venueId)
             .OrderBy(b => b.StartTime)
             .Select(b => new BookingSummaryDto
             {
                 Id = b.Id,
                 VenueName = venue.Name,
-                CourtName = b.Court.Name,
+                CourtName = b.Court!.Name,
                 StartTime = b.StartTime,
                 EndTime = b.EndTime,
-                Status = b.Status
+                Status = b.Status,
+                IsHost = b.UserId == userId,
+                HostName = b.User!.FirstName + " " + b.User.LastName,
+                AcceptedCount = b.Participants.Count(p =>
+                    p.Status == BookingParticipantStatus.Accepted),
+                MaxPlayers = b.MaxPlayers
             })
             .ToListAsync();
 

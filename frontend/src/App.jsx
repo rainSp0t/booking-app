@@ -14,6 +14,8 @@ import ManageOpeningHours from "./pages/ManageOpeningHours";
 import ManageVenueBookings from "./pages/ManageVenueBookings";
 import OwnedVenueRoute from "./components/OwnedVenueRoute";
 import Payment from "./pages/Payment";
+import BookingDetails from "./pages/BookingDetails";
+import Invitations from "./pages/Invitations";
 
 function App() {
     return (
@@ -39,6 +41,16 @@ function App() {
                         <Route
                             path="/payment"
                             element={<Payment />}
+                        />
+
+                        <Route
+                            path="/bookings/:id"
+                            element={<BookingDetails />}
+                        />
+
+                        <Route
+                            path="/invitations"
+                            element={<Invitations />}
                         />
                     </Route>
 

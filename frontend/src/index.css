@@ -2470,3 +2470,399 @@ p {
     margin: 0;
     opacity: 0.7;
 }
+/* ==========================================================
+   Multiplayer booking sessions and invitations
+   ========================================================== */
+
+/* Sidebar invitation badge */
+
+.sidebar-nav a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.sidebar-badge {
+    min-width: 22px;
+    padding: 1px 7px;
+
+    border-radius: 999px;
+
+    background: var(--accent);
+    color: #ffffff;
+
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.sidebar-link.active .sidebar-badge {
+    background: #ffffff;
+    color: var(--accent);
+}
+
+/* Booking cards: host/guest badge, third details column, actions */
+
+.booking-card-badges {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+}
+
+.role-badge {
+    padding: 5px 10px;
+
+    border-radius: 999px;
+
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.role-badge.host {
+    background: var(--accent-bg);
+    color: var(--accent);
+}
+
+.role-badge.guest {
+    background: #e0f2fe;
+    color: #0369a1;
+}
+
+.booking-card-details.three-columns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.invitation-actions {
+    align-items: center;
+    gap: 10px;
+}
+
+.invitation-actions a {
+    margin-right: auto;
+
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.invitation-actions a:hover {
+    text-decoration: underline;
+}
+
+.booking-card-actions .accept-button {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: #ffffff;
+}
+
+.booking-card-actions .accept-button:hover {
+    color: #ffffff;
+    opacity: 0.9;
+}
+
+.booking-card-actions .accept-button:disabled {
+    border-color: #d1d5db;
+    background: #f3f4f6;
+    color: #9ca3af;
+    opacity: 1;
+}
+
+/* Booking Details page */
+
+.booking-details-page {
+    text-align: left;
+}
+
+.booking-details-page .back-button {
+    margin-bottom: 20px;
+}
+
+.booking-details-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 20px;
+}
+
+.session-notice {
+    padding: 12px 14px;
+    margin-bottom: 20px;
+
+    border: 1px solid #bbf7d0;
+    border-radius: 8px;
+
+    background: #f0fdf4;
+    color: #166534;
+
+    font-size: 14px;
+}
+
+.session-error {
+    margin-bottom: 20px;
+}
+
+.session-card {
+    padding: 22px;
+    margin-bottom: 20px;
+
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+
+    box-shadow: var(--shadow);
+}
+
+.session-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+
+    margin-bottom: 16px;
+}
+
+.session-card-header h2 {
+    margin: 0;
+    font-size: 20px;
+}
+
+.session-count {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.session-invite-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+
+    border-color: var(--accent);
+    background: var(--accent-bg);
+}
+
+.session-invite-banner h2 {
+    margin: 0 0 4px;
+    font-size: 20px;
+}
+
+.session-invite-banner p {
+    margin: 0;
+    color: var(--text);
+}
+
+.session-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.session-card > .session-actions {
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+}
+
+.player-slots {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.player-slot {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    min-height: 64px;
+    padding: 12px 14px;
+
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.player-slot.open {
+    border-style: dashed;
+    background: #fafafa;
+    color: #9ca3af;
+}
+
+.player-slot-number {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+
+    width: 28px;
+    height: 28px;
+
+    border-radius: 50%;
+
+    background: #f3f4f6;
+    color: #6b7280;
+
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.player-slot.filled .player-slot-number {
+    background: var(--accent-bg);
+    color: var(--accent);
+}
+
+.player-slot-info {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+
+    min-width: 0;
+}
+
+.player-tag {
+    padding: 2px 8px;
+
+    border-radius: 999px;
+
+    background: var(--accent);
+    color: #ffffff;
+
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.player-email {
+    display: block;
+    width: 100%;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    color: var(--text);
+    font-size: 13px;
+}
+
+.link-button {
+    flex-shrink: 0;
+
+    padding: 4px 6px;
+
+    border: none;
+    background: none;
+
+    color: var(--danger);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.link-button:hover {
+    text-decoration: underline;
+}
+
+.link-button:disabled {
+    color: #9ca3af;
+    cursor: not-allowed;
+    text-decoration: none;
+}
+
+.invite-form {
+    display: flex;
+    gap: 10px;
+}
+
+.invite-form input {
+    flex: 1;
+    min-width: 0;
+
+    padding: 10px 12px;
+
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+}
+
+.invite-form input:focus {
+    outline: 2px solid var(--accent-bg);
+    border-color: var(--accent);
+}
+
+.invite-form input:disabled {
+    background: #f9fafb;
+}
+
+.invite-form + .form-help {
+    margin: 10px 0 0;
+}
+
+.primary-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.participant-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.participant-list li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    padding: 12px 0;
+
+    border-top: 1px solid var(--border);
+}
+
+.participant-list li:first-child {
+    border-top: none;
+    padding-top: 0;
+}
+
+.participant-list li > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.participant-status {
+    flex-shrink: 0;
+
+    padding: 4px 10px;
+
+    border-radius: 999px;
+
+    background: #f3f4f6;
+    color: #6b7280;
+
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.participant-status.pending {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+@media (max-width: 650px) {
+    .booking-details-header,
+    .session-invite-banner {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .player-slots,
+    .booking-card-details.three-columns {
+        grid-template-columns: 1fr;
+    }
+
+    .invite-form {
+        flex-direction: column;
+    }
+
+    .participant-list li {
+        flex-wrap: wrap;
+    }
+}

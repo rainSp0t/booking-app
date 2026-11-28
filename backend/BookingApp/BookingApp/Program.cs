@@ -1,4 +1,5 @@
 using BookingApp.Data;
+using BookingApp.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -88,6 +89,12 @@ namespace BookingApp
 
 
             builder.Services.AddAuthorization();
+
+
+            // Application services (business logic).
+            // Scoped = one instance per HTTP request, the same lifetime
+            // as ApplicationDbContext, which the service depends on.
+            builder.Services.AddScoped<IBookingSessionService, BookingSessionService>();
 
 
             var app = builder.Build();

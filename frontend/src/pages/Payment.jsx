@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { createBooking } from "../services/bookingService";
+import { getErrorMessage } from "../services/invitationService";
 
 function formatDate(dateString) {
     return new Date(dateString).toLocaleDateString(undefined, {
@@ -61,15 +62,17 @@ export default function Payment() {
         setIsSubmitting(true);
 
         try {
-            await createBooking(
+            const booking = await createBooking(
                 courtId,
                 startTime,
                 endTime
             );
 
-            navigate(`/venues/${location.state.venueId}`, {
+            // Go to the new session so the player can invite others.
+            navigate(`/bookings/${booking.id}`, {
+                replace: true,
                 state: {
-                    bookingSuccess: true
+                    justBooked: true
                 }
             });
         } catch (error) {
@@ -79,8 +82,7 @@ export default function Payment() {
             );
 
             setError(
-                error.response?.data ||
-                "Failed to create booking."
+                getErrorMessage(error, "Failed to create booking.")
             );
         } finally {
             setIsSubmitting(false);

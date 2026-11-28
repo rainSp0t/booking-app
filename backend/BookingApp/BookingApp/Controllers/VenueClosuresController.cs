@@ -1,6 +1,7 @@
 ﻿using BookingApp.Data;
 using BookingApp.DTOs.Venue;
 using BookingApp.Models;
+using BookingApp.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -14,10 +15,14 @@ namespace BookingApp.Controllers;
 public class VenueClosuresController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
+    private readonly IBookingSessionService _bookingSessionService;
 
-    public VenueClosuresController(ApplicationDbContext context)
+    public VenueClosuresController(
+        ApplicationDbContext context,
+        IBookingSessionService bookingSessionService)
     {
         _context = context;
+        _bookingSessionService = bookingSessionService;
     }
 
 
@@ -151,6 +156,10 @@ public class VenueClosuresController : ControllerBase
             {
                 booking.Status = "Cancelled";
             }
+
+            // Cancel every invited/joined player in those sessions too.
+            await _bookingSessionService.CancelParticipantsAsync(
+                affectedBookings.Select(b => b.Id).ToList());
         }
 
         var closure = new VenueClosure
@@ -164,7 +173,18 @@ public class VenueClosuresController : ControllerBase
 
         _context.VenueClosures.Add(closure);
 
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // A player accepted, left or was invited to one of the affected
+            // bookings at the same moment. Nothing was saved.
+            return Conflict(
+                "Bookings on this date changed at the same time. Please try again."
+            );
+        }
 
         return Ok(new
         {

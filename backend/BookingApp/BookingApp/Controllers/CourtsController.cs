@@ -73,6 +73,8 @@ public class CourtsController : ControllerBase
     int courtId,
     DateTime date)
     {
+        var requestedDate = date.Date;
+
         var court = await _context.Courts
             .Include(c => c.Venue)
             .ThenInclude(v => v.OpeningHours)
@@ -84,22 +86,67 @@ public class CourtsController : ControllerBase
             return NotFound();
         }
 
+        // Check for a one-time closure first.
+        // A specific closure overrides the normal weekly schedule.
+        var venueClosure = await _context.VenueClosures
+            .FirstOrDefaultAsync(c =>
+                c.VenueId == court.VenueId &&
+                c.Date == requestedDate
+            );
+
+        if (venueClosure != null)
+        {
+            return Ok(new List<AvailabilitySlotDto>());
+        }
+
         var openingHours = court.Venue?.OpeningHours
-            .FirstOrDefault(o => o.DayOfWeek == date.DayOfWeek);
+            .FirstOrDefault(o =>
+                o.DayOfWeek == requestedDate.DayOfWeek
+            );
 
         if (openingHours == null)
         {
-            return BadRequest("Opening hours are not configured for this day.");
+            return BadRequest(
+                "Opening hours are not configured for this day."
+            );
         }
 
         if (openingHours.IsClosed)
         {
-            return BadRequest("Venue is closed on this day.");
+            return BadRequest(
+                "Venue is closed on this day."
+            );
         }
 
-        var currentSlot = date.Date + openingHours.OpenTime;
+        var currentSlot =
+            requestedDate + openingHours.OpenTime;
 
-        var closingTime = date.Date + openingHours.CloseTime;
+        var closingTime =
+            requestedDate + openingHours.CloseTime;
+
+
+        if (requestedDate == DateTime.Today)
+        {
+            var now = DateTime.Now;
+
+            if (currentSlot < now)
+            {
+                var elapsedMinutes =
+                    (int)(now - currentSlot).TotalMinutes;
+
+                var durationMinutes =
+                    court.Venue!.BookingDurationMinutes;
+
+                var periods =
+                    (elapsedMinutes + durationMinutes - 1)
+                    / durationMinutes;
+
+                currentSlot = currentSlot.AddMinutes(
+                    periods * durationMinutes
+                );
+            }
+        }
+
 
         var slotDuration = TimeSpan.FromMinutes(
             court.Venue!.BookingDurationMinutes
@@ -112,6 +159,7 @@ public class CourtsController : ControllerBase
             var slotEnd = currentSlot + slotDuration;
 
             var booked = court.Bookings.Any(b =>
+                b.Status != "Cancelled" &&
                 currentSlot < b.EndTime &&
                 slotEnd > b.StartTime
             );

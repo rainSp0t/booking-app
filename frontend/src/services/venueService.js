@@ -78,3 +78,38 @@ export async function deleteOpeningHours(id) {
 
     return response.data;
 }
+
+
+export async function getVenueClosures(venueId) {
+    const response = await apiClient.get(
+        `/VenueClosures/venue/${venueId}`
+    );
+
+    return response.data;
+}
+
+export async function getPublicVenueClosures(venueId) {
+    const response = await apiClient.get(
+        `/VenueClosures/public/venue/${venueId}`
+    );
+
+    return response.data;
+}
+
+export async function createVenueClosure(closureData) {
+    const response = await apiClient.post(
+        "/VenueClosures",
+        closureData
+    );
+
+    return response.data;
+}
+
+export async function deleteVenueClosure(id) {
+    const response = await apiClient.delete(
+        `/VenueClosures/${id}`
+    );
+
+    return response.data;
+}
+

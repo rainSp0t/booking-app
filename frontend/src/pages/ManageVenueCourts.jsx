@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { getVenueById, getMyVenues, createCourt } from "../services/venueService";
+import {
+    getVenueById,
+    createCourt
+} from "../services/venueService";
 
 export default function ManageVenueCourts() {
     const { id } = useParams();
@@ -20,7 +23,10 @@ export default function ManageVenueCourts() {
 
                 setVenue(data);
             } catch (error) {
-                console.error("Failed to load venue:", error);
+                console.error(
+                    "Failed to load venue:",
+                    error
+                );
 
                 setError("Failed to load venue.");
             }
@@ -48,7 +54,10 @@ export default function ManageVenueCourts() {
             const updatedVenue = await getVenueById(id);
             setVenue(updatedVenue);
         } catch (error) {
-            console.error("Failed to create court:", error);
+            console.error(
+                "Failed to create court:",
+                error
+            );
 
             setError(
                 error.response?.data ||
@@ -60,76 +69,155 @@ export default function ManageVenueCourts() {
     }
 
     if (error && !venue) {
-        return <p>{error}</p>;
+        return (
+            <div className="management-page">
+                <p className="error-message">{error}</p>
+            </div>
+        );
     }
 
     if (!venue) {
-        return <p>Loading...</p>;
+        return (
+            <div className="management-page">
+                <p>Loading...</p>
+            </div>
+        );
     }
 
     return (
-        <div>
-            <button onClick={() => navigate("/venue-owner")}>
-                Back to My Venues
+        <div className="management-page">
+            <button
+                type="button"
+                className="back-button"
+                onClick={() => navigate("/venue-owner")}
+            >
+                ← Back to My Venues
             </button>
 
-            <h1>Manage Courts</h1>
-            <h2>{venue.name}</h2>
+            <header className="management-page-header">
+                <h1>Manage Courts</h1>
+                <p>{venue.name}</p>
+            </header>
 
-            <h3>Existing Courts</h3>
-
-            {venue.courts.length === 0 ? (
-                <p>No courts have been added yet.</p>
-            ) : (
-                venue.courts.map((court) => (
-                    <div key={court.id}>
-                        <h4>{court.name}</h4>
-                        <p>{court.description}</p>
+            <section className="management-section">
+                <div className="management-section-header">
+                    <div>
+                        <h2>Courts</h2>
+                        <p>
+                            Manage the courts available at this venue.
+                        </p>
                     </div>
-                ))
-            )}
 
-            <h3>Add Court</h3>
-
-            <form onSubmit={handleSubmit}>
-                <div>
-                    <label htmlFor="name">Court Name</label>
-
-                    <input
-                        id="name"
-                        value={name}
-                        onChange={(event) =>
-                            setName(event.target.value)
-                        }
-                        required
-                    />
+                    <span className="management-count">
+                        {venue.courts.length}
+                    </span>
                 </div>
 
-                <div>
-                    <label htmlFor="description">
-                        Description
-                    </label>
+                {venue.courts.length === 0 ? (
+                    <div className="management-empty">
+                        <p>
+                            No courts have been added yet.
+                        </p>
+                    </div>
+                ) : (
+                    <div className="management-card-grid">
+                        {venue.courts.map((court) => (
+                            <article
+                                key={court.id}
+                                className="management-card"
+                            >
+                                <div>
+                                    <h3>{court.name}</h3>
 
-                    <textarea
-                        id="description"
-                        value={description}
-                        onChange={(event) =>
-                            setDescription(event.target.value)
-                        }
-                    />
+                                    <p>
+                                        {court.description ||
+                                            "No description provided."}
+                                    </p>
+                                </div>
+                            </article>
+                        ))}
+                    </div>
+                )}
+            </section>
+
+            <section className="management-section">
+                <div className="management-section-header">
+                    <div>
+                        <h2>Add Court</h2>
+                        <p>
+                            Add a new court to this venue.
+                        </p>
+                    </div>
                 </div>
 
-                {error && <p>{error}</p>}
-
-                <button
-                    type="submit"
-                    disabled={isSubmitting}
+                <form
+                    className="management-form"
+                    onSubmit={handleSubmit}
                 >
-                    {isSubmitting
-                        ? "Adding..."
-                        : "Add Court"}
-                </button>
-            </form>
+                    <div className="form-field">
+                        <label htmlFor="name">
+                            Court Name
+                        </label>
+
+                        <input
+                            id="name"
+                            type="text"
+                            value={name}
+                            onChange={(event) =>
+                                setName(event.target.value)
+                            }
+                            placeholder="e.g. Court 3"
+                            required
+                        />
+                    </div>
+
+                    <div className="form-field">
+                        <label htmlFor="description">
+                            Description
+                        </label>
+
+                        <textarea
+                            id="description"
+                            value={description}
+                            onChange={(event) =>
+                                setDescription(
+                                    event.target.value
+                                )
+                            }
+                            placeholder="Describe this court..."
+                            rows={4}
+                        />
+                    </div>
+
+                    {error && (
+                        <div className="form-error">
+                            {error}
+                        </div>
+                    )}
+
+                    <div className="form-actions">
+                        <button
+                            type="button"
+                            className="secondary-button"
+                            onClick={() =>
+                                navigate("/venue-owner")
+                            }
+                        >
+                            Cancel
+                        </button>
+
+                        <button
+                            type="submit"
+                            className="primary-button"
+                            disabled={isSubmitting}
+                        >
+                            {isSubmitting
+                                ? "Adding..."
+                                : "Add Court"}
+                        </button>
+                    </div>
+                </form>
+            </section>
         </div>
     );
 }

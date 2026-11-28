@@ -196,6 +196,31 @@ namespace BookingApp.Migrations
                     b.ToTable("Venues");
                 });
 
+            modelBuilder.Entity("BookingApp.Models.VenueClosure", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("VenueId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VenueId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("VenueClosures");
+                });
+
             modelBuilder.Entity("BookingApp.Models.Booking", b =>
                 {
                     b.HasOne("BookingApp.Models.Court", "Court")
@@ -229,7 +254,7 @@ namespace BookingApp.Migrations
             modelBuilder.Entity("BookingApp.Models.OpeningHours", b =>
                 {
                     b.HasOne("BookingApp.Models.Venue", "Venue")
-                        .WithMany()
+                        .WithMany("OpeningHours")
                         .HasForeignKey("VenueId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -256,6 +281,8 @@ namespace BookingApp.Migrations
             modelBuilder.Entity("BookingApp.Models.Venue", b =>
                 {
                     b.Navigation("Courts");
+
+                    b.Navigation("OpeningHours");
                 });
 #pragma warning restore 612, 618
         }

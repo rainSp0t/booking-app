@@ -5,7 +5,10 @@ import {
     getOpeningHours,
     createOpeningHours,
     updateOpeningHours,
-    deleteOpeningHours
+    deleteOpeningHours,
+    getVenueClosures,
+    createVenueClosure,
+    deleteVenueClosure
 } from "../services/venueService";
 
 const daysOfWeek = [
@@ -18,12 +21,42 @@ const daysOfWeek = [
     { value: 6, label: "Saturday" }
 ];
 
+function formatDate(dateString) {
+    // Extract the YYYY-MM-DD portion of the date.
+    const datePart = String(dateString).slice(0, 10);
+
+    const [year, month, day] = datePart
+        .split("-")
+        .map(Number);
+
+    // Construct a local date to avoid timezone shifts.
+    const date = new Date(year, month - 1, day);
+
+    return date.toLocaleDateString("en-NZ", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+    });
+}
+
+function getTodayDateString() {
+    const today = new Date();
+
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, "0");
+    const day = String(today.getDate()).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
+}
+
 export default function ManageOpeningHours() {
     const { id } = useParams();
     const navigate = useNavigate();
 
     const [venue, setVenue] = useState(null);
     const [openingHours, setOpeningHours] = useState([]);
+    const [closures, setClosures] = useState([]);
 
     const [editingId, setEditingId] = useState(null);
 
@@ -32,26 +65,40 @@ export default function ManageOpeningHours() {
     const [closeTime, setCloseTime] = useState("22:00");
     const [isClosed, setIsClosed] = useState(false);
 
+    const [closureDate, setClosureDate] = useState("");
+    const [closureReason, setClosureReason] = useState("");
+
     const [error, setError] = useState("");
+    const [closureError, setClosureError] = useState("");
+
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isCreatingClosure, setIsCreatingClosure] = useState(false);
 
     useEffect(() => {
         async function loadData() {
             try {
-                const [venueData, openingHoursData] = await Promise.all([
+                const [
+                    venueData,
+                    openingHoursData,
+                    closuresData
+                ] = await Promise.all([
                     getVenueById(id),
-                    getOpeningHours(id)
+                    getOpeningHours(id),
+                    getVenueClosures(id)
                 ]);
 
                 setVenue(venueData);
                 setOpeningHours(openingHoursData);
+                setClosures(closuresData);
             } catch (error) {
                 console.error(
                     "Failed to load opening hours:",
                     error
                 );
 
-                setError("Failed to load opening hours.");
+                setError(
+                    "Failed to load opening hours."
+                );
             }
         }
 
@@ -67,9 +114,15 @@ export default function ManageOpeningHours() {
         setError("");
     }
 
+    function resetClosureForm() {
+        setClosureDate("");
+        setClosureReason("");
+        setClosureError("");
+    }
+
     function startEditing(hours) {
         setEditingId(hours.id);
-        setDayOfWeek(hours.dayOfWeek);
+        setDayOfWeek(String(hours.dayOfWeek));
         setOpenTime(hours.openTime.slice(0, 5));
         setCloseTime(hours.closeTime.slice(0, 5));
         setIsClosed(hours.isClosed);
@@ -78,7 +131,14 @@ export default function ManageOpeningHours() {
 
     async function refreshOpeningHours() {
         const data = await getOpeningHours(id);
+
         setOpeningHours(data);
+    }
+
+    async function refreshClosures() {
+        const data = await getVenueClosures(id);
+
+        setClosures(data);
     }
 
     async function handleSubmit(event) {
@@ -101,7 +161,10 @@ export default function ManageOpeningHours() {
             };
 
             if (editingId !== null) {
-                await updateOpeningHours(editingId, data);
+                await updateOpeningHours(
+                    editingId,
+                    data
+                );
             } else {
                 await createOpeningHours({
                     venueId: Number(id),
@@ -156,184 +219,516 @@ export default function ManageOpeningHours() {
         }
     }
 
+    async function handleCreateClosure(event) {
+        event.preventDefault();
+
+        if (!closureDate) {
+            setClosureError("Please select a date.");
+            return;
+        }
+
+        setClosureError("");
+        setIsCreatingClosure(true);
+
+        const closureData = {
+            venueId: Number(id),
+            date: closureDate,
+            reason: closureReason.trim() || null,
+            cancelAffectedBookings: false
+        };
+
+        try {
+            await createVenueClosure(closureData);
+
+            await refreshClosures();
+            resetClosureForm();
+        } catch (error) {
+            console.error(
+                "Failed to create venue closure:",
+                error
+            );
+
+            if (error.response?.status === 409) {
+                const affectedBookingCount =
+                    error.response.data?.affectedBookingCount ?? 0;
+
+                const confirmed = window.confirm(
+                    `There ${
+                        affectedBookingCount === 1
+                            ? "is 1 existing booking"
+                            : `are ${affectedBookingCount} existing bookings`
+                    } on this date.\n\n` +
+                    "Closing the venue will cancel these bookings.\n\n" +
+                    "Do you want to continue?"
+                );
+
+                if (confirmed) {
+                    try {
+                        await createVenueClosure({
+                            ...closureData,
+                            cancelAffectedBookings: true
+                        });
+
+                        await refreshClosures();
+                        resetClosureForm();
+                    } catch (retryError) {
+                        console.error(
+                            "Failed to create venue closure:",
+                            retryError
+                        );
+
+                        setClosureError(
+                            retryError.response?.data ||
+                            "Failed to create venue closure."
+                        );
+                    }
+                }
+            } else {
+                setClosureError(
+                    error.response?.data ||
+                    "Failed to create venue closure."
+                );
+            }
+        } finally {
+            setIsCreatingClosure(false);
+        }
+    }
+
+    async function handleDeleteClosure(closureId) {
+        const confirmed = window.confirm(
+            "Are you sure you want to remove this venue closure?"
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        try {
+            await deleteVenueClosure(closureId);
+
+            await refreshClosures();
+        } catch (error) {
+            console.error(
+                "Failed to delete venue closure:",
+                error
+            );
+
+            setClosureError(
+                error.response?.data ||
+                "Failed to remove venue closure."
+            );
+        }
+    }
+
     const configuredDays = new Set(
-        openingHours.map((hours) => Number(hours.dayOfWeek))
+        openingHours.map((hours) =>
+            Number(hours.dayOfWeek)
+        )
     );
 
     const availableDays = daysOfWeek.filter(
         (day) =>
             !configuredDays.has(day.value) ||
-            (editingId !== null && day.value === Number(dayOfWeek))
+            (
+                editingId !== null &&
+                day.value === Number(dayOfWeek)
+            )
+    );
+
+    const orderedOpeningHours = [...openingHours].sort(
+        (a, b) => {
+            const dayA =
+                Number(a.dayOfWeek) === 0
+                    ? 7
+                    : Number(a.dayOfWeek);
+
+            const dayB =
+                Number(b.dayOfWeek) === 0
+                    ? 7
+                    : Number(b.dayOfWeek);
+
+            return dayA - dayB;
+        }
+    );
+
+    const orderedClosures = [...closures].sort(
+        (a, b) =>
+            new Date(a.date) - new Date(b.date)
     );
 
     if (error && !venue) {
-        return <p>{error}</p>;
+        return (
+            <div className="management-page">
+                <p className="error-message">{error}</p>
+            </div>
+        );
     }
 
     if (!venue) {
-        return <p>Loading...</p>;
+        return (
+            <div className="management-page">
+                <p>Loading...</p>
+            </div>
+        );
     }
 
     return (
-        <div>
-            <button onClick={() => navigate("/venue-owner")}>
-                Back to My Venues
+        <div className="management-page">
+            <button
+                type="button"
+                className="back-button"
+                onClick={() => navigate("/venue-owner")}
+            >
+                ← Back to My Venues
             </button>
 
-            <h1>Manage Opening Hours</h1>
-            <h2>{venue.name}</h2>
+            <header className="management-page-header">
+                <h1>Manage Opening Hours</h1>
+                <p>{venue.name}</p>
+            </header>
 
-            {error && <p>{error}</p>}
+            <section className="management-section">
+                <div className="management-section-header">
+                    <div>
+                        <h2>Weekly Schedule</h2>
+                        <p>
+                            Configure the normal opening hours
+                            for each day of the week.
+                        </p>
+                    </div>
+                </div>
 
-            <h3>Current Opening Hours</h3>
+                {openingHours.length === 0 ? (
+                    <div className="management-empty">
+                        <p>
+                            No opening hours have been configured yet.
+                        </p>
+                    </div>
+                ) : (
+                    <div className="opening-hours-management-list">
+                        {orderedOpeningHours.map((hours) => {
+                            const day = daysOfWeek.find(
+                                (item) =>
+                                    item.value ===
+                                    Number(hours.dayOfWeek)
+                            );
 
-            {openingHours.length === 0 ? (
-                <p>
-                    No opening hours have been configured yet.
-                </p>
-            ) : (
-                openingHours.map((hours) => {
-                    const day = daysOfWeek.find(
-                        (item) =>
-                            item.value === hours.dayOfWeek
-                    );
+                            return (
+                                <div
+                                    key={hours.id}
+                                    className="opening-hours-management-row"
+                                >
+                                    <div className="opening-hours-management-day">
+                                        <strong>
+                                            {day?.label ??
+                                                "Unknown day"}
+                                        </strong>
 
-                    return (
-                        <div key={hours.id}>
-                            <strong>
-                                {day?.label ?? "Unknown day"}
-                            </strong>
+                                        <span>
+                                            {hours.isClosed
+                                                ? "Closed"
+                                                : `${hours.openTime.slice(0, 5)} – ${hours.closeTime.slice(0, 5)}`}
+                                        </span>
+                                    </div>
 
+                                    <div className="management-row-actions">
+                                        <button
+                                            type="button"
+                                            className="secondary-button small"
+                                            onClick={() =>
+                                                startEditing(hours)
+                                            }
+                                        >
+                                            Edit
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            className="danger-button"
+                                            onClick={() =>
+                                                handleDelete(
+                                                    hours.id
+                                                )
+                                            }
+                                        >
+                                            Delete
+                                        </button>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+            </section>
+
+            <section className="management-section">
+                <div className="management-section-header">
+                    <div>
+                        <h2>
+                            {editingId !== null
+                                ? "Edit Opening Hours"
+                                : "Add Opening Hours"}
+                        </h2>
+
+                        <p>
+                            {editingId !== null
+                                ? "Update the recurring schedule for this day."
+                                : "Add a recurring schedule for an unconfigured day."}
+                        </p>
+                    </div>
+                </div>
+
+                {error && (
+                    <div className="form-error">
+                        {error}
+                    </div>
+                )}
+
+                {editingId === null &&
+                    availableDays.length === 0 && (
+                        <div className="management-empty">
                             <p>
-                                {hours.isClosed
-                                    ? "Closed"
-                                    : `${hours.openTime.slice(0, 5)} - ${hours.closeTime.slice(0, 5)}`}
+                                Opening hours have been configured
+                                for every day of the week.
                             </p>
+                        </div>
+                    )}
+
+                {(editingId !== null ||
+                    availableDays.length > 0) && (
+                    <form
+                        className="management-form"
+                        onSubmit={handleSubmit}
+                    >
+                        <div className="form-field">
+                            <label htmlFor="dayOfWeek">
+                                Day
+                            </label>
+
+                            <select
+                                id="dayOfWeek"
+                                value={dayOfWeek}
+                                onChange={(event) =>
+                                    setDayOfWeek(
+                                        event.target.value
+                                    )
+                                }
+                                required
+                            >
+                                <option value="">
+                                    Select a day
+                                </option>
+
+                                {availableDays.map((day) => (
+                                    <option
+                                        key={day.value}
+                                        value={day.value}
+                                    >
+                                        {day.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="management-form-grid">
+                            <div className="form-field">
+                                <label htmlFor="openTime">
+                                    Opening Time
+                                </label>
+
+                                <input
+                                    id="openTime"
+                                    type="time"
+                                    value={openTime}
+                                    onChange={(event) =>
+                                        setOpenTime(
+                                            event.target.value
+                                        )
+                                    }
+                                    disabled={isClosed}
+                                />
+                            </div>
+
+                            <div className="form-field">
+                                <label htmlFor="closeTime">
+                                    Closing Time
+                                </label>
+
+                                <input
+                                    id="closeTime"
+                                    type="time"
+                                    value={closeTime}
+                                    onChange={(event) =>
+                                        setCloseTime(
+                                            event.target.value
+                                        )
+                                    }
+                                    disabled={isClosed}
+                                />
+                            </div>
+                        </div>
+
+                        <label className="checkbox-field">
+                            <input
+                                id="isClosed"
+                                type="checkbox"
+                                checked={isClosed}
+                                onChange={(event) =>
+                                    setIsClosed(
+                                        event.target.checked
+                                    )
+                                }
+                            />
+
+                            <span>
+                                Venue is closed on this day
+                            </span>
+                        </label>
+
+                        <div className="form-actions">
+                            {editingId !== null && (
+                                <button
+                                    type="button"
+                                    className="secondary-button"
+                                    onClick={resetForm}
+                                >
+                                    Cancel Edit
+                                </button>
+                            )}
 
                             <button
-                                type="button"
-                                onClick={() =>
-                                    startEditing(hours)
-                                }
+                                type="submit"
+                                className="primary-button"
+                                disabled={isSubmitting}
                             >
-                                Edit
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    handleDelete(hours.id)
-                                }
-                            >
-                                Delete
+                                {isSubmitting
+                                    ? "Saving..."
+                                    : editingId !== null
+                                        ? "Save Changes"
+                                        : "Add Opening Hours"}
                             </button>
                         </div>
-                    );
-                })
-            )}
-
-            <h3>
-                {editingId !== null
-                    ? "Edit Opening Hours"
-                    : "Add Opening Hours"}
-            </h3>
-
-            <form onSubmit={handleSubmit}>
-                <div>
-                    <label htmlFor="dayOfWeek">
-                        Day
-                    </label>
-
-                    <select
-                        id="dayOfWeek"
-                        value={dayOfWeek}
-                        onChange={(event) =>
-                            setDayOfWeek(event.target.value)
-                        }
-                        required
-                    >
-                        <option value="">
-                            Select a day
-                        </option>
-
-                        {availableDays.map((day) => (
-                            <option
-                                key={day.value}
-                                value={day.value}
-                            >
-                                {day.label}
-                            </option>
-                        ))}
-                    </select>
-                </div>
-
-                <div>
-                    <label htmlFor="openTime">
-                        Opening Time
-                    </label>
-
-                    <input
-                        id="openTime"
-                        type="time"
-                        value={openTime}
-                        onChange={(event) =>
-                            setOpenTime(event.target.value)
-                        }
-                        disabled={isClosed}
-                    />
-                </div>
-
-                <div>
-                    <label htmlFor="closeTime">
-                        Closing Time
-                    </label>
-
-                    <input
-                        id="closeTime"
-                        type="time"
-                        value={closeTime}
-                        onChange={(event) =>
-                            setCloseTime(event.target.value)
-                        }
-                        disabled={isClosed}
-                    />
-                </div>
-
-                <div>
-                    <label htmlFor="isClosed">
-                        Closed
-                    </label>
-
-                    <input
-                        id="isClosed"
-                        type="checkbox"
-                        checked={isClosed}
-                        onChange={(event) =>
-                            setIsClosed(event.target.checked)
-                        }
-                    />
-                </div>
-
-                <button
-                    type="submit"
-                    disabled={isSubmitting}
-                >
-                    {isSubmitting
-                        ? "Saving..."
-                        : editingId !== null
-                            ? "Save Changes"
-                            : "Add Opening Hours"}
-                </button>
-
-                {editingId !== null && (
-                    <button
-                        type="button"
-                        onClick={resetForm}
-                    >
-                        Cancel Edit
-                    </button>
+                    </form>
                 )}
-            </form>
+            </section>
+
+            <section className="management-section">
+                <div className="management-section-header">
+                    <div>
+                        <h2>One-Time Closures</h2>
+
+                        <p>
+                            Close your venue for a specific
+                            upcoming date without changing the
+                            weekly schedule.
+                        </p>
+                    </div>
+                </div>
+
+                {orderedClosures.length === 0 ? (
+                    <div className="management-empty">
+                        <p>
+                            No one-time closures have been scheduled.
+                        </p>
+                    </div>
+                ) : (
+                    <div className="opening-hours-management-list">
+                        {orderedClosures.map((closure) => (
+                            <div
+                                key={closure.id}
+                                className="opening-hours-management-row"
+                            >
+                                <div className="opening-hours-management-day">
+                                    <strong>
+                                        {formatDate(closure.date)}
+                                    </strong>
+
+                                    <span>
+                                        {closure.reason ||
+                                            "No reason provided"}
+                                    </span>
+                                </div>
+
+                                <div className="management-row-actions">
+                                    <button
+                                        type="button"
+                                        className="danger-button"
+                                        onClick={() =>
+                                            handleDeleteClosure(
+                                                closure.id
+                                            )
+                                        }
+                                    >
+                                        Remove
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
+
+                <form
+                    className="management-form closure-form"
+                    onSubmit={handleCreateClosure}
+                >
+                    <div className="management-form-grid">
+                        <div className="form-field">
+                            <label htmlFor="closureDate">
+                                Date
+                            </label>
+
+                            <input
+                                id="closureDate"
+                                type="date"
+                                value={closureDate}
+                                min={getTodayDateString()}
+                                onChange={(event) =>
+                                    setClosureDate(
+                                        event.target.value
+                                    )
+                                }
+                                required
+                            />
+                        </div>
+
+                        <div className="form-field">
+                            <label htmlFor="closureReason">
+                                Reason
+                            </label>
+
+                            <input
+                                id="closureReason"
+                                type="text"
+                                value={closureReason}
+                                onChange={(event) =>
+                                    setClosureReason(
+                                        event.target.value
+                                    )
+                                }
+                                placeholder="e.g. Private event"
+                            />
+                        </div>
+                    </div>
+
+                    {closureError && (
+                        <div className="form-error">
+                            {closureError}
+                        </div>
+                    )}
+
+                    <div className="form-actions">
+                        <button
+                            type="submit"
+                            className="primary-button"
+                            disabled={isCreatingClosure}
+                        >
+                            {isCreatingClosure
+                                ? "Closing Venue..."
+                                : "Close Venue for This Date"}
+                        </button>
+                    </div>
+                </form>
+            </section>
         </div>
     );
 }

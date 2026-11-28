@@ -46,14 +46,31 @@ export async function getNearbyVenues(latitude, longitude, radiusKm) {
     return response.data;
 }
 
-// Owner only: set or update a venue's coordinates.
-export async function updateVenueLocation(venueId, latitude, longitude) {
+// Owner only: set or update a venue's coordinates. If an address is given
+// it also replaces the address shown on venue cards.
+export async function updateVenueLocation(
+    venueId,
+    latitude,
+    longitude,
+    address
+) {
     const response = await apiClient.put(
         `/venues/${venueId}/location`,
         {
             latitude,
-            longitude
+            longitude,
+            address
         }
+    );
+
+    return response.data;
+}
+
+// Owner only: rename a venue.
+export async function updateVenueName(venueId, name) {
+    const response = await apiClient.put(
+        `/venues/${venueId}/name`,
+        { name }
     );
 
     return response.data;

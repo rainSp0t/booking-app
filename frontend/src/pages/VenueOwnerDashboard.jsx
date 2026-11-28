@@ -1,10 +1,66 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { getMyVenues } from "../services/venueService";
+import { getMyVenues, updateVenueName } from "../services/venueService";
+import { getErrorMessage } from "../services/invitationService";
 
 export default function VenueOwnerDashboard() {
     const [venues, setVenues] = useState([]);
     const [error, setError] = useState("");
+
+    // Renaming a venue (one at a time, directly on its card).
+    const [editingVenueId, setEditingVenueId] = useState(null);
+    const [nameDraft, setNameDraft] = useState("");
+    const [renameError, setRenameError] = useState("");
+    const [isRenaming, setIsRenaming] = useState(false);
+
+    function startRenaming(venue) {
+        setEditingVenueId(venue.id);
+        setNameDraft(venue.name);
+        setRenameError("");
+    }
+
+    function cancelRenaming() {
+        setEditingVenueId(null);
+        setNameDraft("");
+        setRenameError("");
+    }
+
+    async function handleRename(event, venueId) {
+        event.preventDefault();
+
+        const newName = nameDraft.trim();
+
+        if (!newName) {
+            setRenameError("Venue name cannot be empty.");
+            return;
+        }
+
+        setRenameError("");
+        setIsRenaming(true);
+
+        try {
+            const saved = await updateVenueName(venueId, newName);
+
+            // Show the new name immediately without reloading the list.
+            setVenues((current) =>
+                current.map((venue) =>
+                    venue.id === venueId
+                        ? { ...venue, name: saved.name }
+                        : venue
+                )
+            );
+
+            cancelRenaming();
+        } catch (error) {
+            console.error("Failed to rename venue:", error);
+
+            setRenameError(
+                getErrorMessage(error, "Failed to rename the venue.")
+            );
+        } finally {
+            setIsRenaming(false);
+        }
+    }
 
     useEffect(() => {
         async function loadVenues() {
@@ -85,7 +141,77 @@ export default function VenueOwnerDashboard() {
                             <div className="owner-venue-content">
                                 <div className="owner-venue-header">
                                     <div>
-                                        <h2>{venue.name}</h2>
+                                        {editingVenueId === venue.id ? (
+                                            <form
+                                                className="venue-rename-form"
+                                                onSubmit={(event) =>
+                                                    handleRename(event, venue.id)
+                                                }
+                                            >
+                                                <label
+                                                    htmlFor={`venue-name-${venue.id}`}
+                                                    className="visually-hidden"
+                                                >
+                                                    Venue name
+                                                </label>
+
+                                                <input
+                                                    id={`venue-name-${venue.id}`}
+                                                    type="text"
+                                                    value={nameDraft}
+                                                    onChange={(event) =>
+                                                        setNameDraft(
+                                                            event.target.value
+                                                        )
+                                                    }
+                                                    maxLength={100}
+                                                    autoFocus
+                                                    disabled={isRenaming}
+                                                />
+
+                                                <div className="venue-rename-actions">
+                                                    <button
+                                                        type="submit"
+                                                        className="primary-button"
+                                                        disabled={isRenaming}
+                                                    >
+                                                        {isRenaming
+                                                            ? "Saving..."
+                                                            : "Save"}
+                                                    </button>
+
+                                                    <button
+                                                        type="button"
+                                                        className="secondary-button"
+                                                        onClick={cancelRenaming}
+                                                        disabled={isRenaming}
+                                                    >
+                                                        Cancel
+                                                    </button>
+                                                </div>
+
+                                                {renameError && (
+                                                    <p className="form-error">
+                                                        {renameError}
+                                                    </p>
+                                                )}
+                                            </form>
+                                        ) : (
+                                            <div className="venue-name-row">
+                                                <h2>{venue.name}</h2>
+
+                                                <button
+                                                    type="button"
+                                                    className="venue-rename-button"
+                                                    onClick={() =>
+                                                        startRenaming(venue)
+                                                    }
+                                                    aria-label={`Rename ${venue.name}`}
+                                                >
+                                                    Rename
+                                                </button>
+                                            </div>
+                                        )}
 
                                         <p className="owner-venue-address">
                                             {venue.address}

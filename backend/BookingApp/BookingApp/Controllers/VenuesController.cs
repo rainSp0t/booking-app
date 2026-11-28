@@ -178,8 +178,16 @@ public class VenuesController : ControllerBase
     }
 
 
-    // PUT /api/venues/5/location   body: { "latitude": .., "longitude": .. }
+    // Longest venue name / address accepted when editing.
+    private const int MaxNameLength = 100;
+    private const int MaxAddressLength = 200;
+
+
+    // PUT /api/venues/5/location
+    // body: { "latitude": .., "longitude": .., "address": "..." }
     // Owner only (class-level [Authorize(Roles = "VenueOwner")]).
+    // "address" is optional; when given, it updates the address shown on
+    // venue cards so it matches the new pin.
     [HttpPut("{id}/location")]
     public async Task<IActionResult> UpdateVenueLocation(
         int id,
@@ -192,6 +200,19 @@ public class VenuesController : ControllerBase
         if (coordinateError != null)
         {
             return BadRequest(coordinateError);
+        }
+
+        var address = dto.Address?.Trim();
+
+        if (dto.Address != null && string.IsNullOrEmpty(address))
+        {
+            return BadRequest("Address cannot be empty.");
+        }
+
+        if (address != null && address.Length > MaxAddressLength)
+        {
+            return BadRequest(
+                $"Address can be at most {MaxAddressLength} characters.");
         }
 
         var userId = int.Parse(
@@ -214,13 +235,69 @@ public class VenuesController : ControllerBase
         venue.Latitude = Math.Round(dto.Latitude!.Value, 6);
         venue.Longitude = Math.Round(dto.Longitude!.Value, 6);
 
+        if (address != null)
+        {
+            venue.Address = address;
+        }
+
         await _context.SaveChangesAsync();
 
         return Ok(new
         {
             venue.Id,
+            venue.Address,
             venue.Latitude,
             venue.Longitude
+        });
+    }
+
+
+    // PUT /api/venues/5/name   body: { "name": "New venue name" }
+    // Owner only. The name is read fresh from the database everywhere it
+    // appears (venue cards, bookings, invitations), so it updates
+    // throughout the app straight away.
+    [HttpPut("{id}/name")]
+    public async Task<IActionResult> UpdateVenueName(
+        int id,
+        UpdateVenueNameDto dto)
+    {
+        var name = dto.Name?.Trim();
+
+        if (string.IsNullOrEmpty(name))
+        {
+            return BadRequest("Venue name cannot be empty.");
+        }
+
+        if (name.Length > MaxNameLength)
+        {
+            return BadRequest(
+                $"Venue name can be at most {MaxNameLength} characters.");
+        }
+
+        var userId = int.Parse(
+            User.FindFirst(ClaimTypes.NameIdentifier)!.Value
+        );
+
+        // Same ownership check as the other owner endpoints.
+        var venue = await _context.Venues
+            .FirstOrDefaultAsync(v =>
+                v.Id == id &&
+                v.OwnerId == userId
+            );
+
+        if (venue == null)
+        {
+            return Unauthorized("You do not own this venue.");
+        }
+
+        venue.Name = name;
+
+        await _context.SaveChangesAsync();
+
+        return Ok(new
+        {
+            venue.Id,
+            venue.Name
         });
     }
 }

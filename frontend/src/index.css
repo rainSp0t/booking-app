@@ -3059,3 +3059,79 @@ p {
         height: 320px;
     }
 }
+
+/* ==========================================================
+   Owner dashboard: rename a venue
+   ========================================================== */
+
+.venue-name-row {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+}
+
+.venue-rename-button {
+    padding: 0;
+
+    border: none;
+    background: none;
+
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.venue-rename-button:hover {
+    text-decoration: underline;
+}
+
+.venue-rename-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    margin-bottom: 8px;
+}
+
+.venue-rename-form input {
+    width: 100%;
+    padding: 10px 12px;
+
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.venue-rename-form input:focus {
+    outline: 2px solid var(--accent-bg);
+    border-color: var(--accent);
+}
+
+.venue-rename-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.venue-rename-form .form-error {
+    margin: 0;
+}
+
+/* Hidden visually but still read by screen readers. */
+.visually-hidden {
+    position: absolute;
+
+    width: 1px;
+    height: 1px;
+
+    margin: -1px;
+    padding: 0;
+
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+
+    border: 0;
+}

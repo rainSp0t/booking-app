@@ -39,6 +39,10 @@ export default function VenueLocation() {
     const [position, setPosition] = useState(null);
     const [savedPosition, setSavedPosition] = useState(null);
 
+    // The address last saved: the text shown on venue cards. Saving the
+    // location also saves the address box, so the two always match.
+    const [savedAddress, setSavedAddress] = useState("");
+
     // Saving
     const [isSaving, setIsSaving] = useState(false);
     const [saveError, setSaveError] = useState("");
@@ -56,6 +60,7 @@ export default function VenueLocation() {
 
                 setVenue(data);
                 setAddress(data.address ?? "");
+                setSavedAddress(data.address ?? "");
 
                 // Existing location: show the pin where it was saved.
                 if (data.latitude !== null && data.longitude !== null) {
@@ -145,15 +150,27 @@ export default function VenueLocation() {
             return;
         }
 
+        const trimmedAddress = address.trim();
+
+        if (!trimmedAddress) {
+            setSaveError(
+                "Please enter the venue's address. It's shown on your venue card."
+            );
+            return;
+        }
+
         setSaveError("");
         setNotice("");
         setIsSaving(true);
 
         try {
+            // Save the address together with the pin, so venue cards
+            // show the address that matches the new location.
             const saved = await updateVenueLocation(
                 id,
                 position.latitude,
-                position.longitude
+                position.longitude,
+                trimmedAddress
             );
 
             const savedNow = {
@@ -163,7 +180,9 @@ export default function VenueLocation() {
 
             setSavedPosition(savedNow);
             setPosition(savedNow);
-            setNotice("Location saved.");
+            setAddress(saved.address);
+            setSavedAddress(saved.address);
+            setNotice("Location and address saved.");
         } catch (error) {
             console.error("Failed to save venue location:", error);
 
@@ -191,7 +210,8 @@ export default function VenueLocation() {
         position !== null &&
         (savedPosition === null ||
             position.latitude !== savedPosition.latitude ||
-            position.longitude !== savedPosition.longitude);
+            position.longitude !== savedPosition.longitude ||
+            address.trim() !== savedAddress);
 
     return (
         <div className="create-venue-page venue-location-page">
@@ -255,7 +275,8 @@ export default function VenueLocation() {
 
                         <span className="form-help">
                             Include the street, suburb and city for the best
-                            results.
+                            results. This address is shown on your venue
+                            card and is saved together with the pin.
                         </span>
                     </div>
 

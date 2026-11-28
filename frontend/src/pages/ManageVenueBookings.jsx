@@ -41,7 +41,10 @@ function BookingCard({ booking }) {
                 <div>
                     <h3>{booking.courtName}</h3>
 
-                    <p>{booking.venueName}</p>
+                    <p>
+                        {booking.venueName} · Booked by{" "}
+                        {booking.hostName}
+                    </p>
                 </div>
 
                 <span
@@ -55,7 +58,7 @@ function BookingCard({ booking }) {
                 </span>
             </div>
 
-            <div className="booking-card-details">
+            <div className="booking-card-details three-columns">
                 <div>
                     <span className="booking-detail-label">
                         Date
@@ -81,6 +84,16 @@ function BookingCard({ booking }) {
                         {formatTime(
                             booking.endTime
                         )}
+                    </span>
+                </div>
+
+                <div>
+                    <span className="booking-detail-label">
+                        Players
+                    </span>
+
+                    <span>
+                        {booking.acceptedCount} / {booking.maxPlayers}
                     </span>
                 </div>
             </div>

@@ -1,5 +1,6 @@
 using BookingApp.Data;
 using BookingApp.Services;
+using BookingApp.Services.Geocoding;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -95,6 +96,32 @@ namespace BookingApp
             // Scoped = one instance per HTTP request, the same lifetime
             // as ApplicationDbContext, which the service depends on.
             builder.Services.AddScoped<IBookingSessionService, BookingSessionService>();
+            builder.Services.AddScoped<IVenueDiscoveryService, VenueDiscoveryService>();
+
+
+            // Address search for venue owners (OpenStreetMap Nominatim).
+            // To switch geocoding provider later, register a different
+            // IGeocodingService implementation here.
+            var nominatimOptions = builder.Configuration
+                .GetSection(NominatimOptions.SectionName)
+                .Get<NominatimOptions>() ?? new NominatimOptions();
+
+            builder.Services.AddMemoryCache();
+
+            // Singleton: one shared limiter so the whole app stays under
+            // Nominatim's 1 request per second.
+            builder.Services.AddSingleton<NominatimRateLimiter>();
+
+            builder.Services.AddHttpClient<IGeocodingService, NominatimGeocodingService>(
+                client =>
+                {
+                    client.BaseAddress = new Uri(nominatimOptions.BaseUrl);
+                    client.Timeout = TimeSpan.FromSeconds(10);
+
+                    // Required by the usage policy: identify the app.
+                    client.DefaultRequestHeaders.UserAgent.ParseAdd(
+                        nominatimOptions.UserAgent);
+                });
 
 
             var app = builder.Build();

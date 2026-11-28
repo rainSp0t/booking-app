@@ -31,6 +31,51 @@ export async function getMyVenues() {
     return response.data;
 }
 
+/*
+ * Venues near the player, nearest first, each with distanceKm.
+ * The coordinates are sent in the request body (not the URL) and the
+ * backend never stores them.
+ */
+export async function getNearbyVenues(latitude, longitude, radiusKm) {
+    const response = await apiClient.post("/venues/nearby", {
+        latitude,
+        longitude,
+        radiusKm
+    });
+
+    return response.data;
+}
+
+// Owner only: set or update a venue's coordinates. If an address is given
+// it also replaces the address shown on venue cards.
+export async function updateVenueLocation(
+    venueId,
+    latitude,
+    longitude,
+    address
+) {
+    const response = await apiClient.put(
+        `/venues/${venueId}/location`,
+        {
+            latitude,
+            longitude,
+            address
+        }
+    );
+
+    return response.data;
+}
+
+// Owner only: rename a venue.
+export async function updateVenueName(venueId, name) {
+    const response = await apiClient.put(
+        `/venues/${venueId}/name`,
+        { name }
+    );
+
+    return response.data;
+}
+
 export async function createVenue(venueData) {
     const response = await apiClient.post("/venues", venueData);
 

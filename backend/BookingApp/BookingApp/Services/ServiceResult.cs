@@ -3,14 +3,18 @@ namespace BookingApp.Services;
 /// <summary>
 /// The kinds of failure a service can report.
 /// Controllers translate these into HTTP status codes
-/// (Validation → 400, NotFound → 404, Forbidden → 403, Conflict → 409).
+/// (Validation → 400, NotFound → 404, Forbidden → 403, Conflict → 409,
+/// Unavailable → 503).
 /// </summary>
 public enum ServiceErrorType
 {
     Validation,
     NotFound,
     Forbidden,
-    Conflict
+    Conflict,
+
+    // An external service we depend on (e.g. address search) failed.
+    Unavailable
 }
 
 
@@ -31,6 +35,9 @@ public record ServiceError(ServiceErrorType Type, string Message)
 
     public static ServiceError Conflict(string message) =>
         new(ServiceErrorType.Conflict, message);
+
+    public static ServiceError Unavailable(string message) =>
+        new(ServiceErrorType.Unavailable, message);
 }
 
 

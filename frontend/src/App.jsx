@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import Home from "./pages/Home";
@@ -16,6 +17,10 @@ import OwnedVenueRoute from "./components/OwnedVenueRoute";
 import Payment from "./pages/Payment";
 import BookingDetails from "./pages/BookingDetails";
 import Invitations from "./pages/Invitations";
+
+// Loaded only when a venue owner opens it, so the map library (Leaflet)
+// isn't downloaded by every visitor.
+const VenueLocation = lazy(() => import("./pages/VenueLocation"));
 
 function App() {
     return (
@@ -87,6 +92,15 @@ function App() {
                             <Route
                                 path="/venue-owner/venues/:id/bookings"
                                 element={<ManageVenueBookings />}
+                            />
+
+                            <Route
+                                path="/venue-owner/venues/:id/location"
+                                element={
+                                    <Suspense fallback={<p>Loading map...</p>}>
+                                        <VenueLocation />
+                                    </Suspense>
+                                }
                             />
                         </Route>
                     </Route>

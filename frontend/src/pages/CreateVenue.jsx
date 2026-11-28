@@ -21,7 +21,7 @@ export default function CreateVenue() {
         setIsSubmitting(true);
 
         try {
-            await createVenue({
+            const venue = await createVenue({
                 name,
                 description,
                 address,
@@ -31,7 +31,11 @@ export default function CreateVenue() {
                 )
             });
 
-            navigate("/venue-owner");
+            // Next step: set the new venue's location on the map.
+            // The address just entered is pre-filled there.
+            navigate(`/venue-owner/venues/${venue.id}/location`, {
+                state: { justCreated: true }
+            });
         } catch (error) {
             console.error("Failed to create venue:", error);
 

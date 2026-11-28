@@ -1,9 +1,29 @@
 import { NavLink } from "react-router-dom";
 
-export default function VenueCard({ venue }) {
+function formatDistance(distanceKm) {
+    if (distanceKm < 0.1) {
+        return "Less than 0.1 km away";
+    }
+
+    return `${distanceKm.toFixed(1)} km away`;
+}
+
+/*
+ * distanceKm is optional: it is only passed when venues are being shown
+ * nearest-first after the player shared their location.
+ */
+export default function VenueCard({ venue, distanceKm }) {
+    const hasDistance = typeof distanceKm === "number";
+
     return (
         <article className="venue-card">
             <div className="venue-card-content">
+                {hasDistance && (
+                    <span className="venue-distance">
+                        {formatDistance(distanceKm)}
+                    </span>
+                )}
+
                 <h2>{venue.name}</h2>
 
                 <p className="venue-card-description">

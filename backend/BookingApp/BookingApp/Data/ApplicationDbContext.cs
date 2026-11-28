@@ -55,6 +55,30 @@ public class ApplicationDbContext : DbContext
             .IsUnique();
 
 
+        // Venue coordinates: decimal(9,6) fits -180.000000 to 180.000000.
+        // Check constraints make the database itself reject impossible
+        // values, in addition to the validation in the API.
+        modelBuilder.Entity<Venue>(entity =>
+        {
+            entity.Property(v => v.Latitude).HasPrecision(9, 6);
+            entity.Property(v => v.Longitude).HasPrecision(9, 6);
+
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_Venues_Latitude",
+                    "[Latitude] IS NULL OR ([Latitude] >= -90 AND [Latitude] <= 90)");
+
+                table.HasCheckConstraint(
+                    "CK_Venues_Longitude",
+                    "[Longitude] IS NULL OR ([Longitude] >= -180 AND [Longitude] <= 180)");
+            });
+
+            // Speeds up the "near me" bounding-box filter.
+            entity.HasIndex(v => new { v.Latitude, v.Longitude });
+        });
+
+
         // Booking concurrency token (MaxPlayers is always set in code).
         modelBuilder.Entity<Booking>()
             .Property(b => b.RowVersion)

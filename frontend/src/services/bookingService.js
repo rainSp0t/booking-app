@@ -1,10 +1,16 @@
 import apiClient from "../api/apiClient";
 
-export async function createBooking(courtId, startTime, endTime) {
+/*
+ * Books 1 to 3 slots as one shared session.
+ * slots: [{ courtId, startTime, endTime }, ...] on the same day.
+ */
+export async function createBooking(slots) {
     const response = await apiClient.post("/bookings", {
-        courtId,
-        startTime,
-        endTime
+        slots: slots.map(({ courtId, startTime, endTime }) => ({
+            courtId,
+            startTime,
+            endTime
+        }))
     });
 
     return response.data;

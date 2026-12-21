@@ -11,6 +11,7 @@ import {
     removeParticipant
 } from "../services/invitationService";
 
+import BookingSlotList from "../components/BookingSlotList";
 function formatDate(dateString) {
     return new Date(dateString).toLocaleDateString(undefined, {
         weekday: "long",
@@ -317,13 +318,24 @@ export default function BookingDetails() {
                 <div>
                     <h1>{session.venueName}</h1>
 
-                    <p>
-                        {session.courtName} · {formatDate(session.startTime)}
-                        {" · "}
-                        {formatTime(session.startTime)}
-                        {" – "}
-                        {formatTime(session.endTime)}
-                    </p>
+                    {session.slots?.length > 1 ? (
+                        <>
+                            <p>
+                                {formatDate(session.startTime)} ·{" "}
+                                {session.slots.length} slots
+                            </p>
+
+                            <BookingSlotList slots={session.slots} />
+                        </>
+                    ) : (
+                        <p>
+                            {session.courtName} · {formatDate(session.startTime)}
+                            {" · "}
+                            {formatTime(session.startTime)}
+                            {" – "}
+                            {formatTime(session.endTime)}
+                        </p>
+                    )}
                 </div>
 
                 <span

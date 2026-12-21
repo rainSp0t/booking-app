@@ -9,6 +9,7 @@ import {
     leaveBooking
 } from "../services/invitationService";
 
+import BookingSlotList from "../components/BookingSlotList";
 function formatDate(dateString) {
     return new Date(dateString).toLocaleDateString(undefined, {
         weekday: "long",
@@ -91,9 +92,13 @@ function BookingCard({
                     </span>
 
                     <span>
-                        {formatTime(booking.startTime)}
-                        {" – "}
-                        {formatTime(booking.endTime)}
+                        {booking.slots?.length > 1
+                            ? `${booking.slots.length} slots`
+                            : <>
+                                {formatTime(booking.startTime)}
+                                {" – "}
+                                {formatTime(booking.endTime)}
+                            </>}
                     </span>
                 </div>
 
@@ -107,6 +112,11 @@ function BookingCard({
                     </span>
                 </div>
             </div>
+
+            {/* Bookings with several slots list each court and time. */}
+            {booking.slots?.length > 1 && (
+                <BookingSlotList slots={booking.slots} />
+            )}
 
             <div className="booking-card-actions invitation-actions">
                 <NavLink to={`/bookings/${booking.id}`}>

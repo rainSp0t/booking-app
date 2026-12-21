@@ -67,10 +67,15 @@ export default function BookingCalendar({
     selectedDate,
     onDateSelect,
     availabilityByCourt,
-    selectedSlot,
-    onSlotSelect,
+    selectedSlots = [],
+    maxSlots = 3,
+    onSlotToggle,
     isLoading
 }) {
+    // Once the maximum is chosen, other open slots can't be added until
+    // one is removed (tapping a selected slot removes it).
+    const isAtSlotLimit = selectedSlots.length >= maxSlots;
+
     const todayString = getTodayString();
 
     const [quickDateStart, setQuickDateStart] =
@@ -353,7 +358,7 @@ export default function BookingCalendar({
                                     : selectedDateStatus ===
                                       "unconfigured"
                                         ? "Opening hours have not been configured for this date."
-                                        : "Select an available court and time."}
+                                        : `Select up to ${maxSlots} open slots, on any courts and times. Tap a selected slot to remove it.`}
                             </p>
                         </div>
 
@@ -492,17 +497,36 @@ export default function BookingCalendar({
                                                         true;
 
                                                     const isSelected =
-                                                        selectedSlot?.courtId ===
-                                                            court.id &&
-                                                        selectedSlot?.startTime ===
-                                                            timeSlot.startTime;
+                                                        selectedSlots.some(
+                                                            (selected) =>
+                                                                selected.courtId ===
+                                                                    court.id &&
+                                                                selected.startTime ===
+                                                                    timeSlot.startTime
+                                                        );
+
+                                                    const isBlockedByLimit =
+                                                        isAvailable &&
+                                                        !isSelected &&
+                                                        isAtSlotLimit;
 
                                                     return (
                                                         <button
                                                             key={`${court.id}-${timeSlot.startTime}`}
                                                             type="button"
                                                             disabled={
-                                                                !isAvailable
+                                                                !isAvailable ||
+                                                                isBlockedByLimit
+                                                            }
+                                                            aria-pressed={
+                                                                isAvailable
+                                                                    ? isSelected
+                                                                    : undefined
+                                                            }
+                                                            title={
+                                                                isBlockedByLimit
+                                                                    ? `You can book up to ${maxSlots} slots. Remove one to choose another.`
+                                                                    : undefined
                                                             }
                                                             className={[
                                                                 "availability-cell",
@@ -511,6 +535,9 @@ export default function BookingCalendar({
                                                                     : "booked",
                                                                 isSelected
                                                                     ? "selected"
+                                                                    : "",
+                                                                isBlockedByLimit
+                                                                    ? "limit-reached"
                                                                     : ""
                                                             ]
                                                                 .filter(
@@ -520,7 +547,7 @@ export default function BookingCalendar({
                                                                     " "
                                                                 )}
                                                             onClick={() =>
-                                                                onSlotSelect(
+                                                                onSlotToggle(
                                                                     {
                                                                         ...slot,
                                                                         courtId:

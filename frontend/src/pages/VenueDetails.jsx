@@ -10,6 +10,14 @@ import {
     getPublicVenueClosures
 } from "../services/venueService";
 import BookingCalendar from "../components/BookingCalendar";
+import BookingSlotList from "../components/BookingSlotList";
+import {
+    isSameSlot,
+    MAX_SLOTS_PER_BOOKING,
+    maxConcurrentCourts,
+    PLAYERS_PER_COURT,
+    sortSlots
+} from "../utils/bookingSlots";
 
 function getTodayString() {
     const today = new Date();
@@ -88,8 +96,9 @@ export default function VenueDetails() {
         setAvailabilityByCourt
     ] = useState({});
 
-    const [selectedSlot, setSelectedSlot] =
-        useState(null);
+    // The slots chosen for this booking (up to 3, same day).
+    const [selectedSlots, setSelectedSlots] =
+        useState([]);
 
     const [bookingError, setBookingError] =
         useState("");
@@ -107,6 +116,28 @@ export default function VenueDetails() {
 
     const location =
         useLocation();
+
+    /*
+     * Adds a slot to the booking, or removes it if it was already
+     * chosen. Up to MAX_SLOTS_PER_BOOKING slots, kept in time order.
+     */
+    function handleSlotToggle(slot) {
+        setBookingError("");
+
+        setSelectedSlots((current) => {
+            if (current.some((chosen) => isSameSlot(chosen, slot))) {
+                return current.filter(
+                    (chosen) => !isSameSlot(chosen, slot)
+                );
+            }
+
+            if (current.length >= MAX_SLOTS_PER_BOOKING) {
+                return current;
+            }
+
+            return sortSlots([...current, slot]);
+        });
+    }
 
     useEffect(() => {
         async function loadVenue() {
@@ -189,8 +220,8 @@ export default function VenueDetails() {
                     {}
                 );
 
-                setSelectedSlot(
-                    null
+                setSelectedSlots(
+                    []
                 );
 
                 setIsLoadingAvailability(
@@ -230,8 +261,8 @@ export default function VenueDetails() {
                 {}
             );
 
-            setSelectedSlot(
-                null
+            setSelectedSlots(
+                []
             );
 
             setBookingError("");
@@ -429,8 +460,8 @@ export default function VenueDetails() {
                             date
                         );
 
-                        setSelectedSlot(
-                            null
+                        setSelectedSlots(
+                            []
                         );
 
                         setBookingError(
@@ -440,46 +471,39 @@ export default function VenueDetails() {
                     availabilityByCourt={
                         availabilityByCourt
                     }
-                    selectedSlot={
-                        selectedSlot
+                    selectedSlots={
+                        selectedSlots
                     }
-                    onSlotSelect={(
-                        slot
-                    ) => {
-                        setSelectedSlot(
-                            slot
-                        );
-
-                        setBookingError(
-                            ""
-                        );
-                    }}
+                    maxSlots={
+                        MAX_SLOTS_PER_BOOKING
+                    }
+                    onSlotToggle={
+                        handleSlotToggle
+                    }
                     isLoading={
                         isLoadingAvailability
                     }
                 />
 
-                {selectedSlot && (
+                {selectedSlots.length > 0 && (
                     <div className="booking-summary">
-                        <h3>
-                            Selected Booking
-                        </h3>
+                        <div className="booking-summary-header">
+                            <h3>
+                                Selected Booking
+                            </h3>
 
-                        <p>
-                            <strong>
-                                Court:
-                            </strong>{" "}
-                            {
-                                selectedSlot.courtName
-                            }
-                        </p>
+                            <span className="booking-summary-count">
+                                {selectedSlots.length} of{" "}
+                                {MAX_SLOTS_PER_BOOKING} slots
+                            </span>
+                        </div>
 
                         <p>
                             <strong>
                                 Date:
                             </strong>{" "}
                             {new Date(
-                                selectedSlot.startTime
+                                selectedSlots[0].startTime
                             ).toLocaleDateString(
                                 undefined,
                                 {
@@ -494,33 +518,21 @@ export default function VenueDetails() {
                             )}
                         </p>
 
-                        <p>
+                        <BookingSlotList
+                            slots={selectedSlots}
+                            onRemove={handleSlotToggle}
+                        />
+
+                        <p className="booking-summary-capacity">
+                            Up to{" "}
                             <strong>
-                                Time:
+                                {maxConcurrentCourts(
+                                    selectedSlots
+                                ) * PLAYERS_PER_COURT}{" "}
+                                players
                             </strong>{" "}
-                            {new Date(
-                                selectedSlot.startTime
-                            ).toLocaleTimeString(
-                                [],
-                                {
-                                    hour:
-                                        "numeric",
-                                    minute:
-                                        "2-digit"
-                                }
-                            )}
-                            {" - "}
-                            {new Date(
-                                selectedSlot.endTime
-                            ).toLocaleTimeString(
-                                [],
-                                {
-                                    hour:
-                                        "numeric",
-                                    minute:
-                                        "2-digit"
-                                }
-                            )}
+                            can join this booking. You can invite
+                            others once it&apos;s confirmed.
                         </p>
 
                         <button
@@ -535,14 +547,19 @@ export default function VenueDetails() {
                                                 venue.id,
                                             venueName:
                                                 venue.name,
-                                            courtId:
-                                                selectedSlot.courtId,
-                                            courtName:
-                                                selectedSlot.courtName,
-                                            startTime:
-                                                selectedSlot.startTime,
-                                            endTime:
-                                                selectedSlot.endTime
+                                            slots:
+                                                selectedSlots.map(
+                                                    (slot) => ({
+                                                        courtId:
+                                                            slot.courtId,
+                                                        courtName:
+                                                            slot.courtName,
+                                                        startTime:
+                                                            slot.startTime,
+                                                        endTime:
+                                                            slot.endTime
+                                                    })
+                                                )
                                         }
                                     }
                                 )

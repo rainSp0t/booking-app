@@ -8,6 +8,7 @@ import {
     notifyInvitationsChanged
 } from "../services/invitationService";
 
+import BookingSlotList from "../components/BookingSlotList";
 function formatDate(dateString) {
     return new Date(dateString).toLocaleDateString(undefined, {
         weekday: "long",
@@ -61,12 +62,21 @@ function InvitationCard({ invitation, onRespond, respondingId }) {
                     <span className="booking-detail-label">Time</span>
 
                     <span>
-                        {formatTime(invitation.startTime)}
-                        {" – "}
-                        {formatTime(invitation.endTime)}
+                        {invitation.slots?.length > 1
+                            ? `${invitation.slots.length} slots`
+                            : <>
+                                {formatTime(invitation.startTime)}
+                                {" – "}
+                                {formatTime(invitation.endTime)}
+                            </>}
                     </span>
                 </div>
             </div>
+
+            {/* Bookings with several slots list each court and time. */}
+            {invitation.slots?.length > 1 && (
+                <BookingSlotList slots={invitation.slots} />
+            )}
 
             <div className="booking-card-actions invitation-actions">
                 <NavLink to={`/bookings/${invitation.bookingId}`}>

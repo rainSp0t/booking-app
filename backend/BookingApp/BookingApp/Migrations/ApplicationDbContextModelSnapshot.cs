@@ -102,6 +102,35 @@ namespace BookingApp.Migrations
                     b.ToTable("BookingParticipants");
                 });
 
+            modelBuilder.Entity("BookingApp.Models.BookingSlot", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BookingId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CourtId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("EndTime")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("StartTime")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.HasIndex("CourtId", "StartTime");
+
+                    b.ToTable("BookingSlots");
+                });
+
             modelBuilder.Entity("BookingApp.Models.Court", b =>
                 {
                     b.Property<int>("Id")
@@ -318,6 +347,25 @@ namespace BookingApp.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("BookingApp.Models.BookingSlot", b =>
+                {
+                    b.HasOne("BookingApp.Models.Booking", "Booking")
+                        .WithMany("Slots")
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BookingApp.Models.Court", "Court")
+                        .WithMany("BookingSlots")
+                        .HasForeignKey("CourtId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("Court");
+                });
+
             modelBuilder.Entity("BookingApp.Models.Court", b =>
                 {
                     b.HasOne("BookingApp.Models.Venue", "Venue")
@@ -354,10 +402,14 @@ namespace BookingApp.Migrations
             modelBuilder.Entity("BookingApp.Models.Booking", b =>
                 {
                     b.Navigation("Participants");
+
+                    b.Navigation("Slots");
                 });
 
             modelBuilder.Entity("BookingApp.Models.Court", b =>
                 {
+                    b.Navigation("BookingSlots");
+
                     b.Navigation("Bookings");
                 });
 

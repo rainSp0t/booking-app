@@ -160,11 +160,15 @@ public class CourtsController : ControllerBase
         {
             var now = DateTime.Now;
 
+            // Any booking with an upcoming slot on this court. A booking
+            // with several slots is cancelled as a whole, because its
+            // players booked them together as one session.
             var upcomingBookings = await _context.Bookings
                 .Where(b =>
-                    b.CourtId == courtId &&
                     b.Status != "Cancelled" &&
-                    b.StartTime > now
+                    b.Slots.Any(slot =>
+                        slot.CourtId == courtId &&
+                        slot.StartTime > now)
                 )
                 .ToListAsync();
 
@@ -226,8 +230,9 @@ public class CourtsController : ControllerBase
             return Unauthorized("You do not own this court's venue.");
         }
 
-        var hasBookings = await _context.Bookings
-            .AnyAsync(b => b.CourtId == courtId);
+        var hasBookings =
+            await _context.BookingSlots.AnyAsync(slot => slot.CourtId == courtId) ||
+            await _context.Bookings.AnyAsync(b => b.CourtId == courtId);
 
         if (hasBookings)
         {
@@ -274,7 +279,6 @@ public class CourtsController : ControllerBase
         var court = await _context.Courts
             .Include(c => c.Venue)
             .ThenInclude(v => v.OpeningHours)
-            .Include(c => c.Bookings)
             .FirstOrDefaultAsync(c => c.Id == courtId);
 
         if (court == null)
@@ -354,14 +358,27 @@ public class CourtsController : ControllerBase
             court.Venue!.BookingDurationMinutes
         );
 
+        // Every non-cancelled booked slot on this court that day,
+        // including slots from multi-slot bookings.
+        var dayStart = requestedDate;
+        var dayEnd = requestedDate.AddDays(1);
+
+        var bookedSlots = await _context.BookingSlots
+            .Where(slot =>
+                slot.CourtId == courtId &&
+                slot.Booking!.Status != "Cancelled" &&
+                slot.StartTime < dayEnd &&
+                slot.EndTime > dayStart)
+            .Select(slot => new { slot.StartTime, slot.EndTime })
+            .ToListAsync();
+
         var slots = new List<AvailabilitySlotDto>();
 
         while (currentSlot + slotDuration <= closingTime)
         {
             var slotEnd = currentSlot + slotDuration;
 
-            var booked = court.Bookings.Any(b =>
-                b.Status != "Cancelled" &&
+            var booked = bookedSlots.Any(b =>
                 currentSlot < b.EndTime &&
                 slotEnd > b.StartTime
             );

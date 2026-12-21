@@ -3685,3 +3685,119 @@ body.menu-scroll-lock {
         border-radius: 12px;
     }
 }
+
+/* ==========================================================
+   Multi-slot bookings (up to 3 court/time slots per booking)
+   ========================================================== */
+
+/* A booking's slots: court on the left, time on the right. */
+.slot-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    margin: 12px 0;
+    padding: 0;
+
+    list-style: none;
+}
+
+.slot-list li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    padding: 9px 12px;
+
+    border: 1px solid var(--border);
+    border-radius: 8px;
+
+    background: #fafafa;
+
+    font-size: 14px;
+}
+
+.slot-list-court {
+    color: var(--text-h);
+    font-weight: 700;
+}
+
+.slot-list-time {
+    margin-left: auto;
+    color: var(--text);
+    white-space: nowrap;
+}
+
+/* Small text-style button, also inside the purple-button summary box. */
+.slot-list .slot-list-remove,
+.booking-summary .slot-list .slot-list-remove {
+    padding: 2px 4px;
+
+    border: none;
+    background: none;
+
+    color: var(--danger);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.slot-list .slot-list-remove:hover {
+    text-decoration: underline;
+}
+
+/* Venue page: "Selected Booking" box */
+.booking-summary-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.booking-summary-header h3 {
+    margin-bottom: 0;
+}
+
+.booking-summary-count {
+    padding: 4px 10px;
+
+    border-radius: 999px;
+
+    background: var(--accent-bg);
+    color: var(--accent);
+
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.booking-summary-capacity {
+    font-size: 14px;
+}
+
+/* Grid: open slots that can't be added because 3 are already chosen. */
+.availability-cell.limit-reached,
+.availability-cell.limit-reached:hover {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* Payment page: the list of chosen slots */
+.payment-summary-slots {
+    padding-top: 14px;
+}
+
+.payment-summary-slots > span {
+    color: #6b7280;
+}
+
+/* Booking cards: slot list under the date/time/players row */
+.booking-card .slot-list {
+    margin-bottom: 0;
+}
+
+@media (max-width: 650px) {
+    .slot-list li {
+        flex-wrap: wrap;
+        row-gap: 2px;
+    }
+}

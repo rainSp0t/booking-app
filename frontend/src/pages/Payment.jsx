@@ -2,6 +2,11 @@ import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { createBooking } from "../services/bookingService";
 import { getErrorMessage } from "../services/invitationService";
+import BookingSlotList from "../components/BookingSlotList";
+import {
+    maxConcurrentCourts,
+    PLAYERS_PER_COURT
+} from "../utils/bookingSlots";
 
 function formatDate(dateString) {
     return new Date(dateString).toLocaleDateString(undefined, {
@@ -12,30 +17,18 @@ function formatDate(dateString) {
     });
 }
 
-function formatTime(dateString) {
-    return new Date(dateString).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit"
-    });
-}
-
 export default function Payment() {
     const navigate = useNavigate();
     const location = useLocation();
 
-    const {
-        courtId,
-        courtName,
-        venueName,
-        startTime,
-        endTime
-    } = location.state || {};
+    // The slots chosen on the venue page (1 to 3, same day).
+    const { venueName, slots = [] } = location.state || {};
 
     const [paymentMethod, setPaymentMethod] = useState("");
     const [error, setError] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    if (!courtId || !startTime || !endTime) {
+    if (slots.length === 0) {
         return (
             <div className="payment-page">
                 <h1>Payment</h1>
@@ -62,11 +55,7 @@ export default function Payment() {
         setIsSubmitting(true);
 
         try {
-            const booking = await createBooking(
-                courtId,
-                startTime,
-                endTime
-            );
+            const booking = await createBooking(slots);
 
             // Go to the new session so the player can invite others.
             navigate(`/bookings/${booking.id}`, {
@@ -118,22 +107,26 @@ export default function Payment() {
                     </div>
 
                     <div className="payment-summary-row">
-                        <span>Court</span>
-                        <strong>{courtName}</strong>
-                    </div>
-
-                    <div className="payment-summary-row">
                         <span>Date</span>
-                        <strong>{formatDate(startTime)}</strong>
+                        <strong>{formatDate(slots[0].startTime)}</strong>
                     </div>
 
                     <div className="payment-summary-row">
-                        <span>Time</span>
+                        <span>Players</span>
                         <strong>
-                            {formatTime(startTime)}
-                            {" – "}
-                            {formatTime(endTime)}
+                            Up to{" "}
+                            {maxConcurrentCourts(slots) * PLAYERS_PER_COURT}
                         </strong>
+                    </div>
+
+                    <div className="payment-summary-slots">
+                        <span>
+                            {slots.length === 1
+                                ? "Court and time"
+                                : `${slots.length} courts and times`}
+                        </span>
+
+                        <BookingSlotList slots={slots} />
                     </div>
                 </section>
 

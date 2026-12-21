@@ -1,3 +1,5 @@
+using BookingApp.DTOs.Booking;
+
 namespace BookingApp.DTOs.BookingSession;
 
 /// <summary>
@@ -12,7 +14,12 @@ public class InvitationDto
 
     public string VenueName { get; set; } = string.Empty;
 
+    // The booking's court(s), e.g. "Court 1" or "Court 1, Court 2".
     public string CourtName { get; set; } = string.Empty;
+
+    // Every court/time slot in the booking (1 to 3), in time order.
+    // StartTime / EndTime below are the earliest start and latest end.
+    public List<BookingSlotDto> Slots { get; set; } = new();
 
     public DateTime StartTime { get; set; }
 

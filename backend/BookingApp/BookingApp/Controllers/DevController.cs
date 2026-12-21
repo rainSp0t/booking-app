@@ -20,6 +20,7 @@ public class DevController : ControllerBase
     {
         // Delete data in dependency order
         _context.BookingParticipants.RemoveRange(_context.BookingParticipants);
+        _context.BookingSlots.RemoveRange(_context.BookingSlots);
         _context.Bookings.RemoveRange(_context.Bookings);
         _context.OpeningHours.RemoveRange(_context.OpeningHours);
         _context.Courts.RemoveRange(_context.Courts);
@@ -48,6 +49,10 @@ public class DevController : ControllerBase
 
         await _context.Database.ExecuteSqlRawAsync(
             "DBCC CHECKIDENT ('BookingParticipants', RESEED, 0)"
+        );
+
+        await _context.Database.ExecuteSqlRawAsync(
+            "DBCC CHECKIDENT ('BookingSlots', RESEED, 0)"
         );
 
         await _context.SaveChangesAsync();

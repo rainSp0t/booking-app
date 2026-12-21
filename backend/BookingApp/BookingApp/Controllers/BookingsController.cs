@@ -25,6 +25,12 @@ public class BookingsController : ControllerBase
         _bookingSessionService = bookingSessionService;
     }
 
+    // POST /api/bookings
+    // body: { "slots": [ { "courtId", "startTime", "endTime" }, ... ] }
+    //
+    // Creates one booking (a shared session) covering 1 to 3 slots on the
+    // same day at one venue, on any courts and times. Every slot is checked
+    // the same way a single booking always was.
     [HttpPost]
     public async Task<IActionResult> CreateBooking(CreateBookingDto dto)
     {
@@ -32,34 +38,89 @@ public class BookingsController : ControllerBase
             User.FindFirst(ClaimTypes.NameIdentifier)!.Value
         );
 
-        var court = await _context.Courts
-            .Include(c => c.Venue)
-            .FirstOrDefaultAsync(c => c.Id == dto.CourtId);
+        // Older callers send one slot in the top-level fields.
+        var requested = dto.Slots is { Count: > 0 }
+            ? dto.Slots
+            : new List<CreateBookingSlotDto>
+            {
+                new()
+                {
+                    CourtId = dto.CourtId,
+                    StartTime = dto.StartTime,
+                    EndTime = dto.EndTime
+                }
+            };
 
-        if (court == null)
+        if (requested.Count > BookingSessionRules.MaxSlotsPerBooking)
+        {
+            return BadRequest(
+                $"A booking can include at most {BookingSessionRules.MaxSlotsPerBooking} time slots."
+            );
+        }
+
+        if (requested
+            .GroupBy(s => (s.CourtId, s.StartTime))
+            .Any(group => group.Count() > 1))
+        {
+            return BadRequest("The same time slot was selected more than once.");
+        }
+
+
+        // ----- Courts: must exist, be active and share one venue -----
+
+        var courtIds = requested.Select(s => s.CourtId).Distinct().ToList();
+
+        var courts = await _context.Courts
+            .Include(c => c.Venue)
+            .Where(c => courtIds.Contains(c.Id))
+            .ToListAsync();
+
+        if (courts.Count != courtIds.Count)
         {
             return NotFound("Court not found.");
         }
 
-        // Owners can take a court out of use (e.g. for repairs).
-        if (!court.IsActive)
+        if (courts.Select(c => c.VenueId).Distinct().Count() > 1)
         {
-            return BadRequest("This court is currently unavailable for booking.");
+            return BadRequest("All slots in a booking must be at the same venue.");
         }
 
+        // Owners can take a court out of use (e.g. for repairs).
+        var inactiveCourt = courts.FirstOrDefault(c => !c.IsActive);
 
-        if (dto.StartTime <= DateTime.Now)
+        if (inactiveCourt != null)
+        {
+            return BadRequest(
+                $"{inactiveCourt.Name} is currently unavailable for booking."
+            );
+        }
+
+        var venue = courts[0].Venue!;
+        var courtNames = courts.ToDictionary(c => c.Id, c => c.Name);
+
+
+        // ----- Day: same day for every slot, open, not closed -----
+
+        var bookingDate = requested[0].StartTime.Date;
+
+        if (requested.Any(s =>
+                s.StartTime.Date != bookingDate ||
+                s.EndTime.Date != bookingDate))
+        {
+            return BadRequest("All slots in a booking must be on the same day.");
+        }
+
+        if (requested.Any(s => s.StartTime <= DateTime.Now))
         {
             return BadRequest(
                 "Cannot create a booking for a time that has already started."
             );
         }
 
-
-        var openingHours = _context.OpeningHours.FirstOrDefault(
+        var openingHours = await _context.OpeningHours.FirstOrDefaultAsync(
             oh =>
-                oh.VenueId == court.VenueId &&
-                oh.DayOfWeek == dto.StartTime.DayOfWeek
+                oh.VenueId == venue.Id &&
+                oh.DayOfWeek == bookingDate.DayOfWeek
         );
 
         if (openingHours == null)
@@ -72,17 +133,9 @@ public class BookingsController : ControllerBase
             return BadRequest("Venue is closed on this day.");
         }
 
-        if (dto.EndTime.Date != dto.StartTime.Date)
-        {
-            return BadRequest("Booking cannot span multiple days.");
-        }
-
-        // Bug fix: one-off venue closures were only hidden in the
-        // frontend, so a direct API request could still book a closed day.
-        var bookingDate = dto.StartTime.Date;
-
+        // One-off closures are enforced here too, not only in the frontend.
         var venueIsClosed = await _context.VenueClosures.AnyAsync(c =>
-            c.VenueId == court.VenueId &&
+            c.VenueId == venue.Id &&
             c.Date == bookingDate
         );
 
@@ -92,62 +145,103 @@ public class BookingsController : ControllerBase
         }
 
 
-        if (dto.StartTime.TimeOfDay < openingHours.OpenTime ||
-            dto.EndTime > dto.StartTime.Date.Add(openingHours.CloseTime))
+        // ----- Each slot: hours, length and start time -----
+
+        foreach (var slot in requested)
         {
-            return BadRequest("Booking is outside venue opening hours.");
+            if (slot.StartTime.TimeOfDay < openingHours.OpenTime ||
+                slot.EndTime > bookingDate.Add(openingHours.CloseTime))
+            {
+                return BadRequest("Booking is outside venue opening hours.");
+            }
+
+            if ((slot.EndTime - slot.StartTime).TotalMinutes !=
+                venue.BookingDurationMinutes)
+            {
+                return BadRequest("Invalid booking duration.");
+            }
+
+            // Slots must start on a slot boundary.
+            if (venue.BookingDurationMinutes == 60 &&
+                slot.StartTime.Minute != 0)
+            {
+                return BadRequest("Hourly bookings must start on the hour.");
+            }
+
+            if (venue.BookingDurationMinutes == 30 &&
+                slot.StartTime.Minute != 0 &&
+                slot.StartTime.Minute != 30)
+            {
+                return BadRequest(
+                    "30-minute bookings must start on the hour or half hour.");
+            }
         }
 
-        var bookingDuration = dto.EndTime - dto.StartTime;
+        // Two requested slots on the same court must not overlap.
+        var overlapsItself = requested.Any(a => requested.Any(b =>
+            !ReferenceEquals(a, b) &&
+            a.CourtId == b.CourtId &&
+            a.StartTime < b.EndTime &&
+            a.EndTime > b.StartTime));
 
-        if (bookingDuration.TotalMinutes != court.Venue.BookingDurationMinutes)
+        if (overlapsItself)
         {
-            return BadRequest("Invalid booking duration.");
+            return BadRequest("Two of the selected slots overlap on the same court.");
         }
 
-        // Validate booking starts on a valid time slot boundary
-        if (court.Venue.BookingDurationMinutes == 60 &&
-            dto.StartTime.Minute != 0)
+
+        // ----- Not already booked (cancelled bookings don't count) -----
+
+        foreach (var slot in requested)
         {
-            return BadRequest("Hourly bookings must start on the hour.");
+            var taken = await _context.BookingSlots.AnyAsync(existing =>
+                existing.CourtId == slot.CourtId &&
+                existing.Booking!.Status != "Cancelled" &&
+                slot.StartTime < existing.EndTime &&
+                slot.EndTime > existing.StartTime);
+
+            if (taken)
+            {
+                return BadRequest(
+                    $"{courtNames[slot.CourtId]} at " +
+                    $"{slot.StartTime:h:mm tt} is already booked."
+                );
+            }
         }
 
-        if (court.Venue.BookingDurationMinutes == 30 &&
-            dto.StartTime.Minute != 0 &&
-            dto.StartTime.Minute != 30)
-        {
-            return BadRequest("30-minute bookings must start on the hour or half hour.");
-        }
 
-        // Bug fix: cancelled bookings no longer block the slot, so a
-        // cancelled time can be booked again (this matches the
-        // availability endpoint, which already ignored cancelled ones).
-        var conflictingBooking = _context.Bookings.Any(
-            b =>
-                b.CourtId == dto.CourtId &&
-                b.Status != "Cancelled" &&
-                dto.StartTime < b.EndTime &&
-                dto.EndTime > b.StartTime
-        );
+        // ----- Create the booking and its slots -----
 
-        if (conflictingBooking)
-        {
-            return BadRequest("This time slot is already booked.");
-        }
+        var slots = requested
+            .OrderBy(s => s.StartTime)
+            .ThenBy(s => courtNames[s.CourtId])
+            .Select(s => new BookingSlot
+            {
+                CourtId = s.CourtId,
+                StartTime = s.StartTime,
+                EndTime = s.EndTime
+            })
+            .ToList();
 
         var booking = new Booking
         {
             UserId = userId,
-            CourtId = dto.CourtId,
-            StartTime = dto.StartTime,
-            EndTime = dto.EndTime,
+
+            // Summary of the slots (see Booking.cs).
+            CourtId = slots[0].CourtId,
+            StartTime = slots.Min(s => s.StartTime),
+            EndTime = slots.Max(s => s.EndTime),
+
             Status = "Confirmed",
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
+            Slots = slots
         };
 
-        // Sets the player capacity and adds the creator as the host,
-        // occupying the first slot. Saved together with the booking.
-        _bookingSessionService.InitialiseSession(booking);
+        // Capacity is 4 players per court booked at the same time; the
+        // creator is added as the host, occupying the first player slot.
+        _bookingSessionService.InitialiseSession(
+            booking,
+            BookingSessionRules.MaxConcurrentCourts(slots));
 
         _context.Bookings.Add(booking);
 
@@ -162,7 +256,14 @@ public class BookingsController : ControllerBase
             booking.EndTime,
             booking.Status,
             booking.MaxPlayers,
-            booking.CreatedAt
+            booking.CreatedAt,
+            Slots = slots.Select(s => new BookingSlotDto
+            {
+                CourtId = s.CourtId,
+                CourtName = courtNames[s.CourtId],
+                StartTime = s.StartTime,
+                EndTime = s.EndTime
+            })
         });
     }
 
@@ -200,9 +301,22 @@ public class BookingsController : ControllerBase
                 HostName = b.User!.FirstName + " " + b.User.LastName,
                 AcceptedCount = b.Participants.Count(p =>
                     p.Status == BookingParticipantStatus.Accepted),
-                MaxPlayers = b.MaxPlayers
+                MaxPlayers = b.MaxPlayers,
+                Slots = b.Slots
+                    .OrderBy(slot => slot.StartTime)
+                    .ThenBy(slot => slot.Court!.Name)
+                    .Select(slot => new BookingSlotDto
+                    {
+                        CourtId = slot.CourtId,
+                        CourtName = slot.Court!.Name,
+                        StartTime = slot.StartTime,
+                        EndTime = slot.EndTime
+                    })
+                    .ToList()
             })
             .ToListAsync();
+
+        SummariseCourtNames(result);
 
         return Ok(result);
     }
@@ -305,9 +419,22 @@ public class BookingsController : ControllerBase
                 HostName = b.User!.FirstName + " " + b.User.LastName,
                 AcceptedCount = b.Participants.Count(p =>
                     p.Status == BookingParticipantStatus.Accepted),
-                MaxPlayers = b.MaxPlayers
+                MaxPlayers = b.MaxPlayers,
+                Slots = b.Slots
+                    .OrderBy(slot => slot.StartTime)
+                    .ThenBy(slot => slot.Court!.Name)
+                    .Select(slot => new BookingSlotDto
+                    {
+                        CourtId = slot.CourtId,
+                        CourtName = slot.Court!.Name,
+                        StartTime = slot.StartTime,
+                        EndTime = slot.EndTime
+                    })
+                    .ToList()
             })
             .ToListAsync();
+
+        SummariseCourtNames(bookings);
 
         return Ok(bookings);
     }
@@ -374,6 +501,17 @@ public class BookingsController : ControllerBase
         {
             Message = "Booking cancelled."
         });
+    }
+
+    // "Court 1, Court 2" when a booking's slots use more than one court.
+    private static void SummariseCourtNames(List<BookingSummaryDto> bookings)
+    {
+        foreach (var booking in bookings.Where(b => b.Slots.Count > 0))
+        {
+            booking.CourtName = string.Join(
+                ", ",
+                booking.Slots.Select(slot => slot.CourtName).Distinct());
+        }
     }
 
 }

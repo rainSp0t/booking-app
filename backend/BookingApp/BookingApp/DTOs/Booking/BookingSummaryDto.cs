@@ -6,13 +6,18 @@ public class BookingSummaryDto
 
     public string VenueName { get; set; } = string.Empty;
 
+    // The booking's court(s), e.g. "Court 1" or "Court 1, Court 2".
     public string CourtName { get; set; } = string.Empty;
 
+    // Earliest slot start and latest slot end.
     public DateTime StartTime { get; set; }
 
     public DateTime EndTime { get; set; }
 
     public string Status { get; set; } = string.Empty;
+
+    // Every court/time slot in the booking (1 to 3), in time order.
+    public List<BookingSlotDto> Slots { get; set; } = new();
 
 
     // ----- Multiplayer session details -----

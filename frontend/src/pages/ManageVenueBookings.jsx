@@ -7,6 +7,7 @@ import {
 } from "../services/bookingService";
 import { getErrorMessage } from "../services/invitationService";
 
+import BookingSlotList from "../components/BookingSlotList";
 function formatDate(dateString) {
     return new Date(dateString).toLocaleDateString(
         undefined,
@@ -85,13 +86,13 @@ function BookingCard({ booking, onCancel, isCancelling }) {
                     </span>
 
                     <span>
-                        {formatTime(
-                            booking.startTime
-                        )}
-                        {" – "}
-                        {formatTime(
-                            booking.endTime
-                        )}
+                        {booking.slots?.length > 1
+                            ? `${booking.slots.length} slots`
+                            : <>
+                                {formatTime(booking.startTime)}
+                                {" – "}
+                                {formatTime(booking.endTime)}
+                            </>}
                     </span>
                 </div>
 
@@ -105,6 +106,11 @@ function BookingCard({ booking, onCancel, isCancelling }) {
                     </span>
                 </div>
             </div>
+
+            {/* Bookings with several slots list each court and time. */}
+            {booking.slots?.length > 1 && (
+                <BookingSlotList slots={booking.slots} />
+            )}
 
             {canCancel && (
                 <div className="booking-card-actions">

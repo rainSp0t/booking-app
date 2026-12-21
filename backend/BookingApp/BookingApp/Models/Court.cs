@@ -20,4 +20,8 @@ public class Court
     public Venue? Venue { get; set; }
 
     public List<Booking> Bookings { get; set; } = new();
+
+    // Every booked slot on this court, including slots that belong to
+    // multi-slot bookings whose first slot is on another court.
+    public List<BookingSlot> BookingSlots { get; set; } = new();
 }

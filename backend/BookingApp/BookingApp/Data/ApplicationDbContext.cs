@@ -26,6 +26,8 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<BookingParticipant> BookingParticipants { get; set; } = null!;
 
+    public DbSet<BookingSlot> BookingSlots { get; set; } = null!;
+
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -45,6 +47,26 @@ public class ApplicationDbContext : DbContext
             .WithMany(c => c.Bookings)
             .HasForeignKey(b => b.CourtId)
             .OnDelete(DeleteBehavior.NoAction);
+
+
+        // A booking's court/time slots (1 to 3 per booking).
+        modelBuilder.Entity<BookingSlot>(entity =>
+        {
+            entity.HasOne(s => s.Booking)
+                .WithMany(b => b.Slots)
+                .HasForeignKey(s => s.BookingId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // NoAction, like Booking.Court: a court with booking history
+            // must not be deleted out from under its bookings.
+            entity.HasOne(s => s.Court)
+                .WithMany(c => c.BookingSlots)
+                .HasForeignKey(s => s.CourtId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            // Speeds up "is this court already booked at this time?".
+            entity.HasIndex(s => new { s.CourtId, s.StartTime });
+        });
 
         modelBuilder.Entity<VenueClosure>()
             .HasIndex(c => new

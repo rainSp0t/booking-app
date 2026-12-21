@@ -1,4 +1,5 @@
 using BookingApp.Data;
+using BookingApp.DTOs.Booking;
 using BookingApp.DTOs.BookingSession;
 using BookingApp.Models;
 using Microsoft.Data.SqlClient;
@@ -89,6 +90,8 @@ public class BookingSessionService : IBookingSessionService
             .AsNoTracking()
             .Include(b => b.Court)
                 .ThenInclude(c => c!.Venue)
+            .Include(b => b.Slots)
+                .ThenInclude(slot => slot.Court)
             .Include(b => b.Participants)
                 .ThenInclude(p => p.User)
             .FirstOrDefaultAsync(b => b.Id == bookingId);
@@ -132,12 +135,25 @@ public class BookingSessionService : IBookingSessionService
         var myParticipant = booking.Participants
             .FirstOrDefault(p => p.UserId == currentUserId);
 
+        var slots = booking.Slots
+            .OrderBy(slot => slot.StartTime)
+            .ThenBy(slot => slot.Court?.Name)
+            .Select(slot => new BookingSlotDto
+            {
+                CourtId = slot.CourtId,
+                CourtName = slot.Court?.Name ?? string.Empty,
+                StartTime = slot.StartTime,
+                EndTime = slot.EndTime
+            })
+            .ToList();
+
         return new BookingSessionDto
         {
             BookingId = booking.Id,
             VenueId = booking.Court?.VenueId ?? 0,
             VenueName = booking.Court?.Venue?.Name ?? string.Empty,
-            CourtName = booking.Court?.Name ?? string.Empty,
+            CourtName = SummariseCourtNames(slots),
+            Slots = slots,
             StartTime = booking.StartTime,
             EndTime = booking.EndTime,
             Status = booking.Status,
@@ -179,6 +195,17 @@ public class BookingSessionService : IBookingSessionService
                 BookingId = p.BookingId,
                 VenueName = p.Booking!.Court!.Venue!.Name,
                 CourtName = p.Booking.Court.Name,
+                Slots = p.Booking.Slots
+                    .OrderBy(slot => slot.StartTime)
+                    .ThenBy(slot => slot.Court!.Name)
+                    .Select(slot => new BookingSlotDto
+                    {
+                        CourtId = slot.CourtId,
+                        CourtName = slot.Court!.Name,
+                        StartTime = slot.StartTime,
+                        EndTime = slot.EndTime
+                    })
+                    .ToList(),
                 StartTime = p.Booking.StartTime,
                 EndTime = p.Booking.EndTime,
                 HostName =
@@ -189,6 +216,11 @@ public class BookingSessionService : IBookingSessionService
                 InvitedAt = p.InvitedAt
             })
             .ToListAsync();
+
+        foreach (var invitation in invitations.Where(i => i.Slots.Count > 0))
+        {
+            invitation.CourtName = SummariseCourtNames(invitation.Slots);
+        }
 
         return invitations;
     }
@@ -688,4 +720,8 @@ public class BookingSessionService : IBookingSessionService
             RespondedAt = participant.RespondedAt
         };
     }
+
+    // "Court 1" or "Court 1, Court 2" from a booking's slots.
+    private static string SummariseCourtNames(List<BookingSlotDto> slots) =>
+        string.Join(", ", slots.Select(slot => slot.CourtName).Distinct());
 }

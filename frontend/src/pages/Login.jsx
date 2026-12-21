@@ -1,17 +1,21 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { login } from "../services/authService";
 import { useAuth } from "../context/AuthContext";
 
 export default function Login() {
     const navigate = useNavigate();
+    const location = useLocation();
+
+    // Where the user was going before being asked to log in.
+    const returnTo = location.state?.from || "/";
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const { loginUser } = useAuth();
+    const { loginUser, sessionExpired } = useAuth();
 
     async function handleSubmit(event) {
         event.preventDefault();
@@ -24,7 +28,7 @@ export default function Login() {
 
             loginUser(data.token);
 
-            navigate("/");
+            navigate(returnTo, { replace: true });
         } catch (error) {
             console.error("Login failed:", error);
 
@@ -44,6 +48,12 @@ export default function Login() {
                         Log in to manage your bookings.
                     </p>
                 </div>
+
+                {sessionExpired && (
+                    <p className="session-expired-notice" role="status">
+                        Your session has expired. Please log in again.
+                    </p>
+                )}
 
                 <form
                     className="auth-form"

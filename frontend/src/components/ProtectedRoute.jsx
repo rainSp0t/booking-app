@@ -1,17 +1,19 @@
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 export default function ProtectedRoute({ requiredRole }) {
     const { isAuthenticated, role } = useAuth();
-
-    console.log("ProtectedRoute:", {
-        isAuthenticated,
-        role,
-        requiredRole
-    });
+    const location = useLocation();
 
     if (!isAuthenticated) {
-        return <Navigate to="/login" replace />;
+        // Remember the page, so logging in can return the user to it.
+        return (
+            <Navigate
+                to="/login"
+                replace
+                state={{ from: location.pathname + location.search }}
+            />
+        );
     }
 
     if (requiredRole && role !== requiredRole) {

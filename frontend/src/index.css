@@ -3620,3 +3620,68 @@ body.menu-scroll-lock {
         flex: 1;
     }
 }
+
+/* ==========================================================
+   Booking grid: scrolls inside its own box
+   ----------------------------------------------------------
+   Venues open for many hours have a long list of time slots.
+   Instead of stretching the whole page, the grid gets a maximum
+   height and its own scrollbar. Court names stay pinned at the
+   top, and the time column stays pinned on the left when there
+   are more courts than fit across.
+   ========================================================== */
+
+.availability-table-wrapper {
+    max-height: min(520px, 65vh);
+    overflow: auto;
+
+    padding: 0;
+
+    /* The frame moves from the table to this box, so it stays in
+       place while the times scroll inside it. */
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+
+    scrollbar-width: thin;
+    scrollbar-color: #c4b5fd transparent;
+}
+
+.availability-table {
+    border: none;
+    border-radius: 0;
+}
+
+/* Court names (and the "Time" corner) stay visible at the top. */
+.availability-corner,
+.availability-court-header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+
+    /* Covers the small gap around each header so rows scrolling
+       underneath don't show through. */
+    box-shadow: 0 0 0 4px var(--surface);
+}
+
+/* Times stay visible on the left when scrolling sideways. */
+.availability-time-label {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+
+    box-shadow: 0 0 0 4px var(--surface);
+}
+
+/* The "Time" corner is pinned both ways and sits above everything. */
+.availability-corner {
+    left: 0;
+    z-index: 3;
+}
+
+@media (max-width: 768px) {
+    .availability-table-wrapper {
+        max-height: 60vh;
+        border-radius: 12px;
+    }
+}
